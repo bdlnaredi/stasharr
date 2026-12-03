@@ -30,6 +30,7 @@ import { SiteComments } from "./SiteComments";
 import { count, t } from "./i18n";
 import { LoopClip } from "src/components/Shared/LoopClip";
 import { MomentsSection } from "./SiteMoments";
+import { GalleriesRail } from "./SitePhotos";
 
 function useQueryParams(): [URLSearchParams, (changes: Record<string, string | null>) => void] {
   const location = useLocation();
@@ -247,6 +248,19 @@ export const SearchPage: React.FC = () => {
     skip: !q,
   });
   const found = models.data?.findPerformers.performers ?? [];
+  const movies = GQL.useSiteMoviesQuery({
+    variables: { filter: { q, per_page: 12, sort: "scenes_count", direction: GQL.SortDirectionEnum.Desc } },
+    skip: !q,
+  });
+  const channels = GQL.useSiteStudiosQuery({
+    variables: {
+      filter: { q, per_page: 12, sort: "scenes_count", direction: GQL.SortDirectionEnum.Desc },
+      studio_filter: { scene_count: { value: 0, modifier: GQL.CriterionModifier.GreaterThan } },
+    },
+    skip: !q,
+  });
+  const foundMovies = movies.data?.findGroups.groups ?? [];
+  const foundChannels = channels.data?.findStudios.studios ?? [];
   return (
     <div className="site-page">
       <h1 className="site-page-title">
@@ -261,6 +275,25 @@ export const SearchPage: React.FC = () => {
           </Rail>
         </Section>
       )}
+      {foundMovies.length > 0 && (
+        <Section title={t("Movies")}>
+          <Rail>
+            {foundMovies.map((m) => (
+              <MovieTile key={m.id} movie={m} />
+            ))}
+          </Rail>
+        </Section>
+      )}
+      {foundChannels.length > 0 && (
+        <Section title={t("Channels")}>
+          <Rail>
+            {foundChannels.map((c) => (
+              <StudioTile key={c.id} studio={c} />
+            ))}
+          </Rail>
+        </Section>
+      )}
+      {q && <GalleriesRail title={t("Photos")} q={q} />}
       <MomentsSection q={q} />
       <SceneBrowser q={q} />
     </div>
@@ -541,6 +574,11 @@ export const ScenePage: React.FC = () => {
 
         <SiteComments key={scene.id} sceneID={scene.id} />
 
+        <GalleriesRail
+          title={t("Photos from this scene")}
+          filter={{ scenes: { value: [scene.id], modifier: GQL.CriterionModifier.Includes } }}
+        />
+
         {movie && movieScenes.length > 0 && (
           <Section title={t("More from {name}", { name: movie.name })} link={`/site/movie/${movie.id}`}>
             <SceneGrid scenes={movieScenes} />
@@ -768,6 +806,10 @@ export const ModelPage: React.FC = () => {
             </Rail>
           </Section>
         )}
+        <GalleriesRail
+          title={t("Photos of {name}", { name: m.name })}
+          filter={{ performers: { value: [m.id], modifier: GQL.CriterionModifier.Includes } }}
+        />
         <h2 className="site-page-subtitle">{t("All scenes with {name}", { name: m.name })}</h2>
         <SceneBrowser sceneFilter={filter} />
       </div>

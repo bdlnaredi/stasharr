@@ -423,3 +423,88 @@ query SiteMovie($id: ID!) {
     }
   }
 }
+
+fragment SiteGalleryCard on Gallery {
+  id
+  title
+  date
+  image_count
+  created_at
+  files {
+    path
+  }
+  folder {
+    path
+  }
+  paths {
+    cover
+  }
+  studio {
+    id
+    name
+  }
+  performers {
+    id
+    name
+    gender
+  }
+}
+
+fragment SitePhoto on Image {
+  id
+  title
+  date
+  paths {
+    thumbnail
+    image
+  }
+  visual_files {
+    ... on ImageFile {
+      width
+      height
+    }
+    ... on VideoFile {
+      width
+      height
+    }
+  }
+}
+
+query SiteGalleries($filter: FindFilterType, $gallery_filter: GalleryFilterType) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter) {
+    count
+    galleries {
+      ...SiteGalleryCard
+    }
+  }
+}
+
+query SiteGallery($id: ID!) {
+  findGallery(id: $id) {
+    ...SiteGalleryCard
+    details
+    photographer
+    tags {
+      id
+      name
+    }
+    performers {
+      id
+      name
+      gender
+      image_path
+    }
+    scenes {
+      id
+    }
+  }
+}
+
+query SitePhotos($filter: FindFilterType, $image_filter: ImageFilterType) {
+  findImages(filter: $filter, image_filter: $image_filter) {
+    count
+    images {
+      ...SitePhoto
+    }
+  }
+}

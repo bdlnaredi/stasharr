@@ -29,6 +29,13 @@ const paths: Record<string, React.ReactNode> = {
       <path d="m8 3 4 4 4-4" />
     </>
   ),
+  photos: (
+    <>
+      <rect x="3" y="5" width="18" height="15" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="m21 16-5-5-9 9" />
+    </>
+  ),
   movies: (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
