@@ -88,6 +88,8 @@ data class Scene(
     @SerialName("in_watch_later") val inWatchLater: Boolean = false,
     val captions: List<Caption>? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    /** The movies (groups) the scene is part of. */
+    val groups: List<SceneGroup> = emptyList(),
 ) {
     /**
      * New: released in the last week. Without a release date, added in the
@@ -314,6 +316,90 @@ data class OfflineDownload(
 
 data class Page<T>(val count: Int, val items: List<T>)
 
+/** A movie (Stash calls it a group) a scene is part of, and which scene it is. */
+@Serializable
+data class SceneGroup(
+    val group: MovieRef,
+    @SerialName("scene_index") val sceneIndex: Int? = null,
+)
+
+@Serializable
+data class MovieRef(
+    val id: String,
+    val name: String,
+    @SerialName("front_image_path") val cover: String? = null,
+)
+
+@Serializable
+data class Movie(
+    val id: String,
+    val name: String,
+    val date: String? = null,
+    val duration: Int? = null,
+    val director: String? = null,
+    val synopsis: String? = null,
+    @SerialName("front_image_path") val cover: String? = null,
+    @SerialName("scene_count") val sceneCount: Int = 0,
+    val studio: StudioRef? = null,
+) {
+    val hasCover: Boolean get() = cover != null && !cover.contains("default=true")
+    val year: String? get() = date?.take(4)
+}
+
+@Serializable
+data class GalleryCover(val cover: String? = null)
+
+@Serializable
+data class PathRef(val path: String = "")
+
+/** A gallery: a folder or zip of photos. */
+@Serializable
+data class Gallery(
+    val id: String,
+    val title: String? = null,
+    val date: String? = null,
+    val details: String? = null,
+    val photographer: String? = null,
+    @SerialName("image_count") val imageCount: Int = 0,
+    val paths: GalleryCover = GalleryCover(),
+    val folder: PathRef? = null,
+    val files: List<PathRef> = emptyList(),
+    val studio: StudioRef? = null,
+    val performers: List<PerformerRef> = emptyList(),
+    val tags: List<TagRef> = emptyList(),
+    val scenes: List<IdRef> = emptyList(),
+) {
+    /** Its title, or its folder or zip file name when it has none. */
+    val name: String
+        get() = title?.takeIf { it.isNotBlank() }
+            ?: (folder?.path ?: files.firstOrNull()?.path ?: "")
+                .split('/', '\\').lastOrNull { it.isNotBlank() }
+                ?.replace(Regex("\\.(zip|cbz|rar|cbr|7z)$", RegexOption.IGNORE_CASE), "")
+                ?.takeIf { it.isNotBlank() }
+            ?: "Gallery"
+}
+
+@Serializable
+data class IdRef(val id: String)
+
+@Serializable
+data class PhotoPaths(val thumbnail: String? = null, val image: String? = null)
+
+@Serializable
+data class PhotoSize(val width: Int = 0, val height: Int = 0)
+
+@Serializable
+data class Photo(
+    val id: String,
+    val title: String? = null,
+    val paths: PhotoPaths = PhotoPaths(),
+    @SerialName("visual_files") val files: List<PhotoSize> = emptyList(),
+) {
+    /** width / height, 3:4 when unknown */
+    val ratio: Float
+        get() = files.firstOrNull()?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 0.75f
+}
+
 /** Ways to order scene lists. */
 enum class SceneSort(val label: String, val sort: String, val desc: Boolean = true) {
     RecentlyAdded("Recently added", "created_at"),
@@ -324,6 +410,8 @@ enum class SceneSort(val label: String, val sort: String, val desc: Boolean = tr
     Longest("Longest", "duration"),
     Random("Random", "random"),
     Title("A–Z", "title", desc = false),
+    /** a movie's scenes in the movie's order */
+    InOrder("In order", "group_scene_number", desc = false),
 }
 
 /** A comment on a scene (also shown on its reels). */

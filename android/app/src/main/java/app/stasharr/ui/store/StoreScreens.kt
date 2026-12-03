@@ -12,6 +12,8 @@ import app.stasharr.ui.screens.MosaicTop
 import app.stasharr.ui.screens.ShowcaseTop
 import app.stasharr.ui.screens.SpotlightTop
 import app.stasharr.ui.screens.SwipeTop
+import app.stasharr.ui.screens.GalleryTile
+import app.stasharr.ui.screens.MovieTile
 import app.stasharr.alerts.FavoriteAlertsState
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -244,6 +246,8 @@ fun StoreHome() {
                                 MosaicChunk(block, onScene = { nav.scene(it.id) }, model = home.performers.getOrNull(i), onModel = { nav.performer(it.id) })
                             }
                         }
+                        item(key = "movies") { StoreMoviesRow() }
+                        item(key = "photos") { StorePhotosRow() }
                         item(key = "foot") { StoreFooter() }
                         return@LazyColumn
                     }
@@ -252,6 +256,8 @@ fun StoreHome() {
                     data.rows.forEachIndexed { i, (row, content) ->
                         item(key = "row-$i-${row.type}") { HomeRowView(row, content) }
                     }
+                    item(key = "movies") { StoreMoviesRow() }
+                    item(key = "photos") { StorePhotosRow() }
                     item(key = "foot") { StoreFooter() }
                 }
             }
@@ -870,5 +876,33 @@ internal fun AlertsRow() {
             )
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.TextMuted)
+    }
+}
+
+/** The newest movies, when there are any. */
+@Composable
+private fun StoreMoviesRow() {
+    val nav = LocalNav.current
+    val list = rememberLoad(Unit) {
+        app.repo.findMovies(SortState(Sorts.movies.first()), 1, 16, null).items
+    }.value.orEmpty()
+    if (list.isEmpty()) return
+    StoreHeader("Movies", onAll = { nav.movies() })
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(list, key = { it.id }) { m -> MovieTile(m, onClick = { nav.movie(m.id) }) }
+    }
+}
+
+/** The newest galleries, when there are any. */
+@Composable
+private fun StorePhotosRow() {
+    val nav = LocalNav.current
+    val list = rememberLoad(Unit) {
+        app.repo.findGalleries(SortState(Sorts.galleries.first()), 1, 16, null).items
+    }.value.orEmpty()
+    if (list.isEmpty()) return
+    StoreHeader("Photos", onAll = { nav.photos() })
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(list, key = { it.id }) { g -> GalleryTile(g, onClick = { nav.gallery(g.id) }) }
     }
 }

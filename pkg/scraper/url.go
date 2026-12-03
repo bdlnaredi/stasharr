@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -34,6 +35,12 @@ func loadURL(ctx context.Context, loadURL string, client *http.Client, def Defin
 	if driverOptions != nil {
 		if driverOptions.UseCDP {
 			return urlFromCDP(ctx, loadURL, *driverOptions, globalConfig)
+		}
+		if driverOptions.UseSurf && (globalConfig.GetScraperCDPPath() != "" || findLocalChrome() != "") {
+			// Stasharr: scrapers that asked to look like a browser use a real one
+			opts := *driverOptions
+			opts.UseCDP = true
+			return urlFromCDP(ctx, loadURL, opts, globalConfig)
 		}
 	}
 
@@ -114,6 +121,10 @@ func urlFromCDP(ctx context.Context, urlCDP string, driverOptions scraperDriverO
 
 	// if scraperCDPPath is a remote address, then allocate accordingly
 	cdpPath := globalConfig.GetScraperCDPPath()
+	if cdpPath == "" {
+		// Stasharr: use the Chromium in the Docker image (or one on the PATH)
+		cdpPath = findLocalChrome()
+	}
 	if cdpPath != "" {
 		var cancelAct context.CancelFunc
 
@@ -169,6 +180,10 @@ func urlFromCDP(ctx context.Context, urlCDP string, driverOptions scraperDriverO
 				chromedp.UserDataDir(dir),
 				chromedp.ExecPath(cdpPath),
 			)
+			if os.Geteuid() == 0 {
+				// Chrome refuses to run as root (as in Docker) with its sandbox on
+				opts = append(opts, chromedp.NoSandbox, chromedp.Flag("disable-dev-shm-usage", true))
+			}
 			if globalConfig.GetProxy() != "" {
 				url, _, _ := splitProxyAuth(globalConfig.GetProxy())
 				opts = append(opts, chromedp.ProxyServer(url))
@@ -336,4 +351,15 @@ func splitProxyAuth(proxyUrl string) (string, string, string) {
 	}
 
 	return proxyUrl, "", ""
+}
+
+// findLocalChrome returns the path of a Chrome or Chromium on the PATH, or
+// "" when there is none.
+func findLocalChrome() string {
+	for _, name := range []string{"chromium-browser", "chromium", "google-chrome", "google-chrome-stable", "chrome"} {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+	}
+	return ""
 }

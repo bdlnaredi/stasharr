@@ -33,8 +33,14 @@ fragment SceneFull on Scene {
   tags { id name }
   scene_markers { id title seconds primary_tag { id name } }
   sceneStreams { url mime_type label }
+  groups { scene_index group { id name front_image_path } }
 }
 """
+
+private const val MOVIE = "id name date duration front_image_path scene_count studio { id name }"
+private const val GALLERY = "id title date image_count paths { cover } folder { path } files { path } studio { id name } performers { id name gender }"
+private const val PHOTO = "id title paths { thumbnail image } visual_files { ... on ImageFile { width height } ... on VideoFile { width height } }"
+
 
 private const val PERFORMER = "id name image_path scene_count favorite disambiguation country birthdate details"
 private const val PLAYLIST = "id name description watch_later smart scene_count sharing owner mine cover { paths { screenshot } }"
@@ -46,6 +52,7 @@ sealed class SceneScope {
     data class ByPerformer(val id: String) : SceneScope()
     data class ByStudio(val id: String) : SceneScope()
     data class ByTag(val id: String) : SceneScope()
+    data class ByGroup(val id: String) : SceneScope()
 
     fun toFilter(): JsonObject? = when (this) {
         All -> null
@@ -64,6 +71,13 @@ sealed class SceneScope {
                 put("value", buildJsonArray { add(JsonPrimitive(id)) })
                 put("modifier", "INCLUDES")
                 put("depth", -1)
+            }
+        }
+        is ByGroup -> buildJsonObject {
+            putJsonObject("groups") {
+                put("value", buildJsonArray { add(JsonPrimitive(id)) })
+                put("modifier", "INCLUDES")
+                put("depth", 0)
             }
         }
         is ByTag -> buildJsonObject {
@@ -238,6 +252,85 @@ class Repository(private val api: Api) {
     suspend fun studio(id: String): Studio? {
         val data = api.gql("query(\$id: ID!) { findStudio(id: \$id) { id name image_path scene_count } }", vars { put("id", id) })
         return data["findStudio"].decode<Studio?>(null)
+    }
+
+    // ------------------------------------------------------------ movies
+
+    suspend fun findMovies(sort: SortState, page: Int, perPage: Int, q: String?): Page<Movie> {
+        val v = vars {
+            put("filter", findFilter(page, perPage, sort.serverKey, sort.desc, q))
+            put("gf", buildJsonObject { putJsonObject("scene_count") { put("value", 0); put("modifier", "GREATER_THAN") } })
+        }
+        val data = api.gql(
+            """query(${'$'}filter: FindFilterType, ${'$'}gf: GroupFilterType) {
+              findGroups(filter: ${'$'}filter, group_filter: ${'$'}gf) { count groups { $MOVIE } }
+            }""", v
+        )
+        val res = data.obj("findGroups") ?: return Page(0, emptyList())
+        return Page(res.int("count"), res["groups"].decode(emptyList()))
+    }
+
+    suspend fun movie(id: String): Movie? {
+        val data = api.gql(
+            "query(\$id: ID!) { findGroup(id: \$id) { $MOVIE director synopsis } }",
+            vars { put("id", id) },
+        )
+        return data["findGroup"].decode<Movie?>(null)
+    }
+
+    // ------------------------------------------------------------ photos
+
+    /** filter: a GalleryFilterType, eg galleries of a performer */
+    suspend fun findGalleries(sort: SortState, page: Int, perPage: Int, q: String?, filter: JsonObject? = null): Page<Gallery> {
+        val gf = buildJsonObject {
+            filter?.forEach { (k, v) -> put(k, v) }
+            putJsonObject("image_count") { put("value", 0); put("modifier", "GREATER_THAN") }
+        }
+        val v = vars {
+            put("filter", findFilter(page, perPage, sort.serverKey, sort.desc, q))
+            put("gf", gf)
+        }
+        val data = api.gql(
+            """query(${'$'}filter: FindFilterType, ${'$'}gf: GalleryFilterType) {
+              findGalleries(filter: ${'$'}filter, gallery_filter: ${'$'}gf) { count galleries { $GALLERY } }
+            }""", v
+        )
+        val res = data.obj("findGalleries") ?: return Page(0, emptyList())
+        return Page(res.int("count"), res["galleries"].decode(emptyList()))
+    }
+
+    suspend fun gallery(id: String): Gallery? {
+        val data = api.gql(
+            "query(\$id: ID!) { findGallery(id: \$id) { $GALLERY details photographer tags { id name } scenes { id } } }",
+            vars { put("id", id) },
+        )
+        return data["findGallery"].decode<Gallery?>(null)
+    }
+
+    /** A gallery's photos in order, or every photo (newest first) without one. */
+    suspend fun photos(galleryId: String?, page: Int, perPage: Int): Page<Photo> {
+        val v = vars {
+            put(
+                "filter",
+                if (galleryId != null) findFilter(page, perPage, "path", false, null)
+                else findFilter(page, perPage, "created_at", true, null),
+            )
+            if (galleryId != null) {
+                put("imf", buildJsonObject {
+                    putJsonObject("galleries") {
+                        put("value", buildJsonArray { add(JsonPrimitive(galleryId)) })
+                        put("modifier", "INCLUDES")
+                    }
+                })
+            }
+        }
+        val data = api.gql(
+            """query(${'$'}filter: FindFilterType, ${'$'}imf: ImageFilterType) {
+              findImages(filter: ${'$'}filter, image_filter: ${'$'}imf) { count images { $PHOTO } }
+            }""", v
+        )
+        val res = data.obj("findImages") ?: return Page(0, emptyList())
+        return Page(res.int("count"), res["images"].decode(emptyList()))
     }
 
     suspend fun tags(page: Int = 1, perPage: Int = 60, q: String? = null): Page<Tag> {

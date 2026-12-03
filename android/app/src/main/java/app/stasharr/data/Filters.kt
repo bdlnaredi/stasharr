@@ -52,6 +52,23 @@ object Sorts {
         SortOption("o_counter", "Most O"),
         SortOption("random", "Random"),
     )
+    val movies = listOf(
+        SortOption("date", "Release date"),
+        SortOption("scenes_count", "Most scenes"),
+        SortOption("name", "Name", defaultDesc = false),
+        SortOption("created_at", "Recently added"),
+        SortOption("duration", "Length"),
+        SortOption("rating", "Rating"),
+        SortOption("random", "Random"),
+    )
+    val galleries = listOf(
+        SortOption("created_at", "Recently added"),
+        SortOption("date", "Date"),
+        SortOption("images_count", "Most photos"),
+        SortOption("title", "Title", defaultDesc = false),
+        SortOption("rating", "Rating"),
+        SortOption("random", "Random"),
+    )
     val tags = listOf(
         SortOption("scenes_count", "Most scenes"),
         SortOption("name", "Name", defaultDesc = false),

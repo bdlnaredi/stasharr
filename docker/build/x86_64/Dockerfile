@@ -37,7 +37,12 @@ RUN make flags-release flags-pie stash
 
 # Final Runnable Image
 FROM alpine:latest
+# intel-media-driver / libva-intel-driver / mesa-va-gallium: hardware video
+# conversion (Intel Quick Sync, VAAPI on Intel and AMD) when /dev/dri is
+# passed to the container. chromium: scrapers that need a real browser.
 RUN apk add --no-cache ca-certificates vips-tools ffmpeg tzdata \
+    intel-media-driver libva-intel-driver mesa-va-gallium libva-utils \
+    chromium font-noto \
     python3 py3-pip py3-requests py3-requests-toolbelt py3-lxml py3-yaml \
     py3-beautifulsoup4 py3-dateutil ruby \
   && pip install --no-cache-dir --break-system-packages \

@@ -1,6 +1,7 @@
 package app.stasharr.ui.screens
 
 import android.widget.Toast
+import app.stasharr.data.SceneGroup
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -328,6 +330,13 @@ private fun SceneDetails(scene: Scene, onChanged: () -> Unit) {
                 }
             }
 
+            if (scene.groups.isNotEmpty()) {
+                SectionHeader("Part of")
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(scene.groups, key = { it.group.id }) { g -> PartOfCard(g) { nav.movie(g.group.id) } }
+                }
+            }
+
             if (scene.performers.isNotEmpty()) {
                 SectionHeader("Cast")
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -463,4 +472,47 @@ fun AddToPlaylistDialog(sceneId: String, onDismiss: () -> Unit, onDone: (String)
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** The movie a scene is part of: its cover, name and which scene this is. */
+@Composable
+private fun PartOfCard(g: SceneGroup, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(Brand.Surface)
+            .clickable(onClick = onClick)
+            .padding(8.dp)
+            .padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(46.dp)
+                .height(68.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .background(Brand.SurfaceHigh),
+        ) {
+            val cover = g.group.cover?.takeIf { !it.contains("default=true") }
+            if (cover != null) {
+                coil.compose.AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.widthIn(max = 220.dp)) {
+            Text(
+                g.group.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            g.sceneIndex?.let { Text("Scene $it", color = Brand.TextMuted, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
 }

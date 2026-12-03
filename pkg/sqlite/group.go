@@ -453,6 +453,12 @@ func (qb *GroupStore) makeQuery(ctx context.Context, groupFilter *models.GroupFi
 		return nil, err
 	}
 
+	// Stasharr: a user limited by their tier sees only movies with at least
+	// one scene they may watch
+	if cond, args := sceneAccessCondition(ctx, "acc_gs.scene_id"); cond != "" {
+		addAccessWhere(&query, "EXISTS (SELECT 1 FROM groups_scenes acc_gs WHERE acc_gs.group_id = groups.id AND "+cond+")", args)
+	}
+
 	if err := qb.setGroupSort(&query, findFilter); err != nil {
 		return nil, err
 	}

@@ -99,7 +99,7 @@ import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 enum class BrowseTab(val label: String) {
-    Scenes("Scenes"), Performers("Performers"), Studios("Studios"), Tags("Tags"), Audio("Audio"),
+    Scenes("Scenes"), Performers("Performers"), Movies("Movies"), Photos("Photos"), Studios("Studios"), Tags("Tags"), Audio("Audio"),
 }
 
 private fun newSeed() = Random.nextInt(1, 99_999_999)
@@ -118,6 +118,8 @@ class BrowseModel : ViewModel() {
     var studioSort by mutableStateOf(SortState(Sorts.studios.first()))
     var studioFilters by mutableStateOf(StudioFilters())
     var tagSort by mutableStateOf(SortState(Sorts.tags.first()))
+    var movieSort by mutableStateOf(SortState(Sorts.movies.first()))
+    var photoSort by mutableStateOf(SortState(Sorts.galleries.first()))
     var tagFilters by mutableStateOf(TagFilters())
 
     val sort: SortState
@@ -127,6 +129,8 @@ class BrowseModel : ViewModel() {
             BrowseTab.Performers -> performerSort
             BrowseTab.Studios -> studioSort
             BrowseTab.Tags -> tagSort
+            BrowseTab.Movies -> movieSort
+            BrowseTab.Photos -> photoSort
         }
 
     fun setSort(s: SortState) {
@@ -136,6 +140,8 @@ class BrowseModel : ViewModel() {
             BrowseTab.Performers -> performerSort = s
             BrowseTab.Studios -> studioSort = s
             BrowseTab.Tags -> tagSort = s
+            BrowseTab.Movies -> movieSort = s
+            BrowseTab.Photos -> photoSort = s
         }
     }
 
@@ -145,6 +151,8 @@ class BrowseModel : ViewModel() {
             BrowseTab.Performers -> Sorts.performers
             BrowseTab.Studios -> Sorts.studios
             BrowseTab.Tags -> Sorts.tags
+            BrowseTab.Movies -> Sorts.movies
+            BrowseTab.Photos -> Sorts.galleries
         }
 
     val filterCount: Int
@@ -154,6 +162,7 @@ class BrowseModel : ViewModel() {
             BrowseTab.Performers -> performerFilters.count
             BrowseTab.Studios -> studioFilters.count
             BrowseTab.Tags -> tagFilters.count
+            BrowseTab.Movies, BrowseTab.Photos -> 0
         }
 
     fun clearFilters() {
@@ -163,6 +172,7 @@ class BrowseModel : ViewModel() {
             BrowseTab.Performers -> performerFilters = PerformerFilters()
             BrowseTab.Studios -> studioFilters = StudioFilters()
             BrowseTab.Tags -> tagFilters = TagFilters()
+            BrowseTab.Movies, BrowseTab.Photos -> {}
         }
     }
 }
@@ -267,6 +277,7 @@ private fun activeChips(m: BrowseModel): List<Pair<String, () -> Unit>> {
             if (f.favorites) add("Favorites" to { m.tagFilters = f.copy(favorites = false) })
             if (f.minScenes > 0) add("${f.minScenes}+ scenes" to { m.tagFilters = f.copy(minScenes = 0) })
         }
+        BrowseTab.Movies, BrowseTab.Photos -> emptyList()
     }
 }
 
@@ -365,6 +376,8 @@ fun BrowseScreen() {
                     TagTile(t.name, t.sceneCount, t.clip) { nav.tag(t.id, t.name) }
                 }
             }
+            BrowseTab.Movies -> MovieGrid(m.movieSort, q)
+            BrowseTab.Photos -> GalleryGrid(m.photoSort, q)
         }
     }
 
@@ -558,6 +571,11 @@ private fun FilterSheet(m: BrowseModel, onDismiss: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Toggle("Favorites only", f.favorites) { m.tagFilters = f.copy(favorites = it) }
                 }
+                BrowseTab.Movies, BrowseTab.Photos -> Text(
+                    "No filters here yet: search and sort instead.",
+                    color = Brand.TextMuted,
+                    modifier = Modifier.padding(20.dp),
+                )
             }
 
             Spacer(Modifier.height(20.dp))

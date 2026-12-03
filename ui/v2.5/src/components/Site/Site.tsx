@@ -25,6 +25,7 @@ import {
   ScenesPage,
   SearchPage,
 } from "./SitePages";
+import { AllPhotosPage, GalleriesPage, GalleryPage } from "./SitePhotos";
 import {
   ISiteLayout,
   findSiteLayout,
@@ -87,6 +88,10 @@ const NavLinks: React.FC<{ female: boolean }> = ({ female }) => {
       <NavLink to="/site/movies">
         <SiteIcon name="movies" />
         <span>{t("Movies")}</span>
+      </NavLink>
+      <NavLink to="/site/photos">
+        <SiteIcon name="photos" />
+        <span>{t("Photos")}</span>
       </NavLink>
       {canViewReels && (
         <NavLink to="/site/reels">
@@ -267,6 +272,7 @@ const SiteFooter: React.FC<{ name: string; tagline: string }> = ({ name, tagline
         <Link to="/site/categories">{t("Categories")}</Link>
         <Link to="/site/channels">{t("Channels")}</Link>
         <Link to="/site/movies">{t("Movies")}</Link>
+        <Link to="/site/photos">{t("Photos")}</Link>
       </nav>
       <div className="site-footer-small">{t("All models were 18 years of age or older at the time of filming.")}</div>
     </div>
@@ -494,6 +500,9 @@ const Site: React.FC = () => {
             <Route path="/site/studio/:id" component={ChannelPage} />
             <Route path="/site/movies" component={MoviesPage} />
             <Route path="/site/movie/:id" component={MoviePage} />
+            <Route exact path="/site/photos" component={GalleriesPage} />
+            <Route path="/site/photos/all" component={AllPhotosPage} />
+            <Route path="/site/gallery/:id" component={GalleryPage} />
             <Route path="/site/categories" component={CategoriesPage} />
             <Route path="/site/category/:id" component={CategoryPage} />
             <Route path="/site/search" component={SearchPage} />

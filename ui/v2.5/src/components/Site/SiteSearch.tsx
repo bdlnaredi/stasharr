@@ -53,14 +53,33 @@ export const SiteSearch: React.FC = () => {
     fetchPolicy: "cache-first",
   });
 
+  const movies = GQL.useSiteMoviesQuery({
+    variables: { filter: { q: term, per_page: 4, sort: "scenes_count", direction: GQL.SortDirectionEnum.Desc } },
+    skip: !searching,
+    fetchPolicy: "cache-first",
+  });
+  const channels = GQL.useSiteStudiosQuery({
+    variables: {
+      filter: { q: term, per_page: 4, sort: "scenes_count", direction: GQL.SortDirectionEnum.Desc },
+      studio_filter: { scene_count: { value: 0, modifier: GQL.CriterionModifier.GreaterThan } },
+    },
+    skip: !searching,
+    fetchPolicy: "cache-first",
+  });
+
   const sceneList = searching ? scenes.data?.findScenes.scenes ?? [] : [];
   const sceneCount = searching ? scenes.data?.findScenes.count ?? 0 : 0;
   const modelList = searching ? models.data?.findPerformers.performers ?? [] : [];
-  const loading = searching && (scenes.loading || models.loading) && !sceneList.length && !modelList.length;
+  const movieList = searching ? movies.data?.findGroups.groups ?? [] : [];
+  const channelList = searching ? channels.data?.findStudios.studios ?? [] : [];
+  const anything = sceneList.length + modelList.length + movieList.length + channelList.length > 0;
+  const loading = searching && (scenes.loading || models.loading) && !anything;
 
   // every result in order, for the arrow keys
   const links = [
     ...modelList.map((m) => `/site/model/${m.id}`),
+    ...movieList.map((m) => `/site/movie/${m.id}`),
+    ...channelList.map((c) => `/site/studio/${c.id}`),
     ...sceneList.map((s) => `/site/scene/${s.id}`),
   ];
 
@@ -119,7 +138,7 @@ export const SiteSearch: React.FC = () => {
   }
 
   const showDropdown = open && q.trim().length >= 2;
-  const nothing = searching && !loading && !sceneList.length && !modelList.length;
+  const nothing = searching && !loading && !anything;
 
   return (
     <>
@@ -140,7 +159,7 @@ export const SiteSearch: React.FC = () => {
         <input
           ref={input}
           type="search"
-          placeholder={t("Search scenes and stars")}
+          placeholder={t("Search scenes, stars and movies")}
           value={q}
           autoComplete="off"
           onChange={(e) => {
@@ -180,11 +199,63 @@ export const SiteSearch: React.FC = () => {
               </>
             )}
 
+            {movieList.length > 0 && (
+              <>
+                <div className="site-search-head">{t("Movies")}</div>
+                {movieList.map((m, j) => {
+                  const i = modelList.length + j;
+                  const cover = m.front_image_path && !m.front_image_path.includes("default=true");
+                  return (
+                    <Link
+                      key={m.id}
+                      to={`/site/movie/${m.id}`}
+                      className={`site-search-scene site-search-movie ${active === i ? "active" : ""}`}
+                      onMouseEnter={() => setActive(i)}
+                    >
+                      <span className="site-search-cover">{cover && <img src={m.front_image_path!} alt="" />}</span>
+                      <span className="site-search-text">
+                        <b>{m.name}</b>
+                        <small>
+                          {[m.date?.slice(0, 4), m.studio?.name, count(m.scene_count, "scene")]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </>
+            )}
+
+            {channelList.length > 0 && (
+              <>
+                <div className="site-search-head">{t("Channels")}</div>
+                {channelList.map((c, j) => {
+                  const i = modelList.length + movieList.length + j;
+                  const logo = c.image_path && !c.image_path.includes("default=true");
+                  return (
+                    <Link
+                      key={c.id}
+                      to={`/site/studio/${c.id}`}
+                      className={`site-search-scene site-search-channel ${active === i ? "active" : ""}`}
+                      onMouseEnter={() => setActive(i)}
+                    >
+                      <span className="site-search-logo">{logo ? <img src={c.image_path!} alt="" /> : c.name.slice(0, 1)}</span>
+                      <span className="site-search-text">
+                        <b>{c.name}</b>
+                        <small>{count(c.scene_count, "scene")}</small>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </>
+            )}
+
             {sceneList.length > 0 && (
               <>
                 <div className="site-search-head">{t("Scenes")}</div>
                 {sceneList.map((s, j) => {
-                  const i = modelList.length + j;
+                  const i = modelList.length + movieList.length + channelList.length + j;
                   const who = s.performers
                     .filter((p) => p.gender !== GQL.GenderEnum.Male)
                     .slice(0, 2)
@@ -211,7 +282,7 @@ export const SiteSearch: React.FC = () => {
               </>
             )}
 
-            {(sceneList.length > 0 || modelList.length > 0) && (
+            {anything && (
               <button type="button" className="site-search-all" onClick={showAll}>
                 {t("See all results")}
                 {sceneCount > sceneList.length ? ` (${count(sceneCount, "scene")})` : ""} ›
