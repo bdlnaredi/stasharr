@@ -32,8 +32,7 @@ var proxyAuthRE = regexp.MustCompile(`^(https?:\/\/)(([\P{Cc}]+):([\P{Cc}]+)@)?(
 func loadURL(ctx context.Context, loadURL string, client *http.Client, def Definition, globalConfig GlobalConfig) (io.Reader, error) {
 	driverOptions := def.DriverOptions
 	if driverOptions != nil {
-		switch {
-		case driverOptions.UseCDP:
+		if driverOptions.UseCDP {
 			return urlFromCDP(ctx, loadURL, *driverOptions, globalConfig)
 		}
 	}
