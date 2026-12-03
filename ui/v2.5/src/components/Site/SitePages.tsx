@@ -9,6 +9,7 @@ import {
   Empty,
   Loading,
   ModelTile,
+  MovieTile,
   Pager,
   Rail,
   SceneGrid,
@@ -331,6 +332,17 @@ export const ScenePage: React.FC = () => {
   useEffect(() => setEnded(false), [id]);
   const scene = data?.findScene;
 
+  const movie = scene?.groups[0]?.group;
+  const fromMovie = GQL.useSiteScenesQuery({
+    variables: {
+      filter: { per_page: 13, sort: "group_scene_number", direction: GQL.SortDirectionEnum.Asc },
+      scene_filter: movie
+        ? { groups: { value: [movie.id], modifier: GQL.CriterionModifier.Includes, depth: 0 } }
+        : undefined,
+    },
+    skip: !movie,
+  });
+
   const mainModel = scene?.performers.find((p) => p.gender !== GQL.GenderEnum.Male) ?? scene?.performers[0];
   const more = GQL.useSiteScenesQuery({
     variables: {
@@ -372,6 +384,7 @@ export const ScenePage: React.FC = () => {
   const models = scene.performers.filter((p) => p.gender !== GQL.GenderEnum.Male);
   const others = scene.performers.filter((p) => p.gender === GQL.GenderEnum.Male);
   const moreScenes = (more.data?.findScenes.scenes ?? []).filter((s) => s.id !== scene.id).slice(0, 8);
+  const movieScenes = (fromMovie.data?.findScenes.scenes ?? []).filter((s) => s.id !== scene.id).slice(0, 12);
   const similarScenes = similar.data?.findSimilarScenes ?? [];
   const next = similarScenes[0] ?? moreScenes[0];
   const f = scene.files[0];
@@ -483,6 +496,23 @@ export const ScenePage: React.FC = () => {
           </div>
         </div>
 
+        {scene.groups.length > 0 && (
+          <div className="site-part-of">
+            {scene.groups.map((g) => (
+              <Link key={g.group.id} to={`/site/movie/${g.group.id}`} className="site-part-of-item">
+                {g.group.front_image_path && !g.group.front_image_path.includes("default=true") && (
+                  <img src={g.group.front_image_path} alt="" loading="lazy" />
+                )}
+                <span>
+                  <small>{t("Part of")}</small>
+                  <b>{g.group.name}</b>
+                  {g.scene_index ? <small>{t("Scene {n}", { n: g.scene_index })}</small> : null}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
         {scene.performers.length > 0 && (
           <div className="site-cast">
             {[...models, ...others].map((p) => (
@@ -510,6 +540,12 @@ export const ScenePage: React.FC = () => {
         </div>
 
         <SiteComments key={scene.id} sceneID={scene.id} />
+
+        {movie && movieScenes.length > 0 && (
+          <Section title={t("More from {name}", { name: movie.name })} link={`/site/movie/${movie.id}`}>
+            <SceneGrid scenes={movieScenes} />
+          </Section>
+        )}
 
         {moreScenes.length > 0 && mainModel && (
           <Section title={t("More of {name}", { name: mainModel.name })} link={`/site/model/${mainModel.id}`}>
@@ -789,6 +825,139 @@ export const ChannelPage: React.FC = () => {
         </div>
       </div>
       <SceneBrowser sceneFilter={filter} hideChannel />
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- movies
+
+const movieSorts = [
+  { id: "new", label: "Newest", sort: "date", direction: GQL.SortDirectionEnum.Desc },
+  { id: "popular", label: "Most scenes", sort: "scenes_count", direction: GQL.SortDirectionEnum.Desc },
+  { id: "name", label: "A–Z", sort: "name", direction: GQL.SortDirectionEnum.Asc },
+];
+
+export const MoviesPage: React.FC = () => {
+  const [params, set] = useQueryParams();
+  const current = movieSorts.find((s) => s.id === params.get("sort")) ?? movieSorts[0];
+  const page = pageParam(params);
+  const per = 36;
+  const { data, loading } = GQL.useSiteMoviesQuery({
+    variables: {
+      filter: { page, per_page: per, sort: current.sort, direction: current.direction },
+      group_filter: { scene_count: { value: 0, modifier: GQL.CriterionModifier.GreaterThan } },
+    },
+  });
+  const movies = data?.findGroups.groups ?? [];
+  const total = data?.findGroups.count ?? 0;
+  return (
+    <div className="site-page">
+      <h1 className="site-page-title">{t("Movies")}</h1>
+      <div className="site-toolbar">
+        <div className="site-tabs">
+          {movieSorts.map((s) => (
+            <button
+              type="button"
+              key={s.id}
+              className={s.id === current.id ? "active" : ""}
+              onClick={() => set({ sort: s.id === movieSorts[0].id ? null : s.id, page: null })}
+            >
+              {t(s.label)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {loading && movies.length === 0 ? (
+        <Loading />
+      ) : movies.length === 0 ? (
+        <Empty text={t("No movies yet.")} />
+      ) : (
+        <div className="site-movie-grid">
+          {movies.map((m) => (
+            <MovieTile key={m.id} movie={m} />
+          ))}
+        </div>
+      )}
+      <Pager page={page} total={total} perPage={per} onPage={(p) => set({ page: String(p) })} />
+    </div>
+  );
+};
+
+export const MoviePage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const [params, set] = useQueryParams();
+  const page = pageParam(params);
+  const { data, loading } = GQL.useSiteMovieQuery({ variables: { id } });
+  const scenes = GQL.useSiteScenesQuery({
+    variables: {
+      // in the movie's own order
+      filter: { page, per_page: PER_PAGE, sort: "group_scene_number", direction: GQL.SortDirectionEnum.Asc },
+      scene_filter: { groups: { value: [id], modifier: GQL.CriterionModifier.Includes, depth: 0 } },
+    },
+  });
+  useEffect(() => window.scrollTo({ top: 0 }), [id]);
+  const m = data?.findGroup;
+  if (loading && !m) return <Loading />;
+  if (!m) {
+    return (
+      <div className="site-page">
+        <Empty text={t("This scene is not available.")} />
+      </div>
+    );
+  }
+  const hasCover = m.front_image_path && !m.front_image_path.includes("default=true");
+  const list = scenes.data?.findScenes.scenes ?? [];
+  const meta = [
+    m.date ? formatDate(m.date) : null,
+    m.duration ? formatTime(m.duration) : null,
+    count(m.scene_count, "scene"),
+  ].filter(Boolean);
+  return (
+    <div className="site-page">
+      <div className="site-movie-head">
+        {hasCover && <img className="site-movie-poster" src={m.front_image_path!} alt="" />}
+        <div>
+          {m.studio ? (
+            <Link to={`/site/studio/${m.studio.id}`} className="site-kicker">
+              {m.studio.name}
+            </Link>
+          ) : (
+            <span className="site-kicker">{t("Movie")}</span>
+          )}
+          <h1>{m.name}</h1>
+          <div className="site-hero-meta">
+            {meta.map((x) => (
+              <span key={x as string}>{x}</span>
+            ))}
+          </div>
+          {m.director && <p className="site-movie-director">{t("Directed by {name}", { name: m.director })}</p>}
+          {m.synopsis && <p className="site-scene-details">{m.synopsis}</p>}
+          {m.tags.length > 0 && (
+            <div className="site-tag-list">
+              {m.tags.map((tag) => (
+                <Link key={tag.id} to={`/site/category/${tag.id}`} className="site-chip">
+                  {tag.name}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <Section title={t("Scenes in this movie")}>
+        {scenes.loading && list.length === 0 ? (
+          <Loading />
+        ) : list.length === 0 ? (
+          <Empty text={t("No scenes here yet.")} />
+        ) : (
+          <SceneGrid scenes={list} offset={(page - 1) * PER_PAGE} />
+        )}
+      </Section>
+      <Pager
+        page={page}
+        total={scenes.data?.findScenes.count ?? 0}
+        perPage={PER_PAGE}
+        onPage={(p) => set({ page: String(p) })}
+      />
     </div>
   );
 };

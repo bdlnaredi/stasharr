@@ -388,3 +388,38 @@ query SiteSharedPlaylists {
     }
   }
 }
+
+fragment SiteMovieCard on Group {
+  id
+  name
+  date
+  duration
+  front_image_path
+  scene_count
+  studio {
+    id
+    name
+  }
+}
+
+query SiteMovies($filter: FindFilterType, $group_filter: GroupFilterType) {
+  findGroups(filter: $filter, group_filter: $group_filter) {
+    count
+    groups {
+      ...SiteMovieCard
+    }
+  }
+}
+
+query SiteMovie($id: ID!) {
+  findGroup(id: $id) {
+    ...SiteMovieCard
+    director
+    synopsis
+    back_image_path
+    tags {
+      id
+      name
+    }
+  }
+}

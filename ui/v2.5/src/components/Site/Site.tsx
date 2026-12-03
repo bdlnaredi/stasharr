@@ -15,6 +15,8 @@ import {
   CategoryPage,
   ChannelPage,
   ChannelsPage,
+  MoviesPage,
+  MoviePage,
   ModelPage,
   ModelsPage,
   MyListPage,
@@ -81,6 +83,10 @@ const NavLinks: React.FC<{ female: boolean }> = ({ female }) => {
       <NavLink to="/site/channels">
         <SiteIcon name="channels" />
         <span>{t("Channels")}</span>
+      </NavLink>
+      <NavLink to="/site/movies">
+        <SiteIcon name="movies" />
+        <span>{t("Movies")}</span>
       </NavLink>
       {canViewReels && (
         <NavLink to="/site/reels">
@@ -260,6 +266,7 @@ const SiteFooter: React.FC<{ name: string; tagline: string }> = ({ name, tagline
         <Link to="/site/models">{t("Models")}</Link>
         <Link to="/site/categories">{t("Categories")}</Link>
         <Link to="/site/channels">{t("Channels")}</Link>
+        <Link to="/site/movies">{t("Movies")}</Link>
       </nav>
       <div className="site-footer-small">{t("All models were 18 years of age or older at the time of filming.")}</div>
     </div>
@@ -485,6 +492,8 @@ const Site: React.FC = () => {
             <Route path="/site/model/:id" component={ModelPage} />
             <Route path="/site/channels" component={ChannelsPage} />
             <Route path="/site/studio/:id" component={ChannelPage} />
+            <Route path="/site/movies" component={MoviesPage} />
+            <Route path="/site/movie/:id" component={MoviePage} />
             <Route path="/site/categories" component={CategoriesPage} />
             <Route path="/site/category/:id" component={CategoryPage} />
             <Route path="/site/search" component={SearchPage} />

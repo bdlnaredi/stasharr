@@ -8,6 +8,11 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 ## Next release (not tagged yet)
 
 ### Movies
+- The website now has movies: a **Movies** page in the menu (newest, most
+  scenes or A–Z, with box covers), and a page for each movie with its
+  cover, studio, date, length, director, description and its scenes in
+  order. A scene's page shows the movie it is part of and which scene of
+  it this is, and lists more scenes from the same movie.
 - Scenes are now linked to the movie (group) they are part of. Identify
   never set it, so after auto-import identifies new scenes, Stasharr looks
   the movie up on ThePornDB and with the scrapers that read the scene's
