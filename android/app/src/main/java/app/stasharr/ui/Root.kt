@@ -65,6 +65,10 @@ import app.stasharr.ui.screens.SceneListScreen
 import app.stasharr.ui.screens.SceneScreen
 import app.stasharr.ui.screens.StudioScreen
 import app.stasharr.ui.screens.TagScreen
+import app.stasharr.ui.screens.GalleryScreen
+import app.stasharr.ui.screens.MovieScreen
+import app.stasharr.ui.screens.MoviesScreen
+import app.stasharr.ui.screens.PhotosScreen
 import app.stasharr.ui.theme.Brand
 import app.stasharr.player.AutoPreview
 import app.stasharr.ui.store.AgeGate
@@ -91,6 +95,10 @@ class Navigator(private val nav: NavHostController, private val context: Context
     fun alerts() = nav.navigate("alerts")
     fun categories() = nav.navigate("categories")
     fun channels() = nav.navigate("channels")
+    fun movie(id: String) = nav.navigate("movie/$id")
+    fun movies() = nav.navigate("movies")
+    fun gallery(id: String) = nav.navigate("gallery/$id")
+    fun photos() = nav.navigate("photos")
     fun admin() = nav.navigate("admin")
     fun back() = nav.popBackStack()
 
@@ -109,6 +117,10 @@ class Navigator(private val nav: NavHostController, private val context: Context
             "model" -> if (id.isNotBlank()) performer(id)
             "studio" -> if (id.isNotBlank()) studio(id)
             "category" -> if (id.isNotBlank()) tag(id, "")
+            "movie" -> if (id.isNotBlank()) movie(id)
+            "gallery" -> if (id.isNotBlank()) gallery(id)
+            "movies" -> movies()
+            "photos" -> photos()
             "scenes", "search", "categories", "channels" -> tab("scenes")
             "models" -> tab("models")
             "reels" -> tab("reels")
@@ -317,6 +329,10 @@ private fun MainScaffold() {
                     composable("alerts") { AlertsScreen() }
                     composable("categories") { StoreCategories() }
                     composable("channels") { StoreChannels() }
+                    composable("movies") { MoviesScreen() }
+                    composable("photos") { PhotosScreen() }
+                    composable("movie/{id}") { MovieScreen(it.arguments?.getString("id").orEmpty()) }
+                    composable("gallery/{id}") { GalleryScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("admin") { AdminScreen() }
                     composable("playlist/{id}") { PlaylistScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("list/{kind}") {

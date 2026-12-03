@@ -5,6 +5,41 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Photos
+- The website has a **Photos** section: galleries (newest, most photos or
+  A–Z), every photo, and a page for each gallery with its models, tags and
+  a link to its scene. Photos open full screen: arrow keys or swipe to move
+  between them. Model pages show their photos, and scene pages the photos
+  from that scene.
+- The Android app has photos too: a Photos tab in Browse, Photos on the
+  storefront home, galleries on performer pages, and a full screen viewer
+  (swipe between photos, pinch or double-tap to zoom).
+
+### Movies in the Android app
+- Browse has a Movies tab, the storefront home a Movies row, and each movie
+  a page with its cover, details and scenes in the movie's order (Play all
+  plays them in order). A scene shows "Part of" with the movie and which
+  scene it is.
+- Users whose tier limits what they can watch only see movies with at least
+  one scene they may watch.
+
+### Search
+- Website search also finds movies, channels and galleries, in the quick
+  results under the search box and on the results page.
+
+### Faster video and better scrapers
+- The Docker image has Intel and AMD video drivers. Pass `/dev/dri` to the
+  container (on Unraid: Extra Parameters `--device=/dev/dri`) and turn on
+  hardware acceleration under Settings → System → Transcoding, so
+  converting video uses the graphics chip instead of the processor.
+- The Docker image includes Chromium. Scrapers that need a real browser
+  (`useCDP`, and the `useSurf` ones) now use it on their own, with no
+  Chrome path to set.
+
+### Stash updates
+- Once a week GitHub checks for a new Stash release and opens an issue
+  with what changed, so it can be brought into Stasharr.
+
 ### Movies
 - The website now has movies: a **Movies** page in the menu (newest, most
   scenes or A–Z, with box covers), and a page for each movie with its
@@ -32,8 +67,8 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 - The few scrapers that asked to look like a Chrome browser (`useSurf`)
   now send a normal request with a Chrome user agent. The library that
   did this can no longer be downloaded, which stopped Stasharr from
-  building. Sites that check the browser's connection closely may block
-  those scrapers; use `useCDP` with Chrome for them.
+  building. With the Chromium now in the image they use a real browser
+  instead.
 
 ### Player
 - The back 10 / forward 10 buttons beside the play button on the website

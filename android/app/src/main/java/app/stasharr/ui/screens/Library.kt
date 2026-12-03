@@ -145,6 +145,7 @@ private fun SceneTools(
     onSort: (SceneSort) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    sorts: List<SceneSort> = listOf(SceneSort.RecentlyAdded, SceneSort.Newest, SceneSort.TopRated, SceneSort.MostPlayed, SceneSort.Title),
 ) {
     Column {
         Row(Modifier.padding(horizontal = 0.dp, vertical = 8.dp)) {
@@ -153,7 +154,7 @@ private fun SceneTools(
             GlassButton("Shuffle", onClick = onShuffle, icon = Icons.Rounded.Shuffle, height = 42.dp)
         }
         Row(Modifier.padding(vertical = 4.dp)) {
-            listOf(SceneSort.RecentlyAdded, SceneSort.Newest, SceneSort.TopRated, SceneSort.MostPlayed, SceneSort.Title).forEach { s ->
+            sorts.forEach { s ->
                 Box(Modifier.padding(end = 6.dp)) { Chip(s.label, selected = s == sort) { onSort(s) } }
             }
         }
@@ -163,10 +164,12 @@ private fun SceneTools(
 @Composable
 private fun ScopedScenes(
     scope: SceneScope,
+    firstSort: SceneSort = SceneSort.RecentlyAdded,
+    sorts: List<SceneSort>? = null,
     header: @Composable () -> Unit,
 ) {
     val nav = LocalNav.current
-    var sort by rememberSaveable { mutableStateOf(SceneSort.RecentlyAdded) }
+    var sort by rememberSaveable { mutableStateOf(firstSort) }
 
     suspend fun ids(random: Boolean): List<String> {
         val s = if (random) SceneSort.Random else sort
@@ -183,6 +186,7 @@ private fun ScopedScenes(
                 onSort = { sort = it },
                 onPlayAll = { playAll.value?.let { if (it.isNotEmpty()) nav.play(it.first(), 0.0, it.drop(1)) } },
                 onShuffle = { playAll.value?.shuffled()?.let { if (it.isNotEmpty()) nav.play(it.first(), 0.0, it.drop(1)) } },
+                sorts = sorts ?: listOf(SceneSort.RecentlyAdded, SceneSort.Newest, SceneSort.TopRated, SceneSort.MostPlayed, SceneSort.Title),
             )
         }
     }
@@ -264,13 +268,37 @@ private fun ProfileHeader(
 fun PerformerScreen(id: String) {
     val p = rememberLoad(id) { app.repo.performer(id) }.value
     ScopedScenes(SceneScope.ByPerformer(id)) {
-        ProfileHeader(
-            title = p?.name ?: "",
-            subtitle = p?.let { listOfNotNull(it.country, "${it.sceneCount} scenes").joinToString(" • ") },
-            image = p?.imagePath,
-            round = true,
-            details = p?.details,
-        )
+        Column {
+            ProfileHeader(
+                title = p?.name ?: "",
+                subtitle = p?.let { listOfNotNull(it.country, "${it.sceneCount} scenes").joinToString(" • ") },
+                image = p?.imagePath,
+                round = true,
+                details = p?.details,
+            )
+            GalleriesRow(
+                "Photos",
+                kotlinx.serialization.json.buildJsonObject {
+                    put("performers", kotlinx.serialization.json.buildJsonObject {
+                        put("value", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(id)) })
+                        put("modifier", kotlinx.serialization.json.JsonPrimitive("INCLUDES"))
+                    })
+                },
+            )
+        }
+    }
+}
+
+/** A movie: its cover and details, then its scenes in the movie's order. */
+@Composable
+fun MovieScreen(id: String) {
+    val m = rememberLoad(id) { app.repo.movie(id) }.value
+    ScopedScenes(
+        SceneScope.ByGroup(id),
+        firstSort = SceneSort.InOrder,
+        sorts = listOf(SceneSort.InOrder, SceneSort.Newest, SceneSort.TopRated, SceneSort.MostPlayed),
+    ) {
+        MovieHeader(m)
     }
 }
 
