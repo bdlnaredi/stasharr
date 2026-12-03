@@ -2086,6 +2086,8 @@ const (
 	WatcherGenerateMedia   = "stasharr.watcher.generate_media"
 	WatcherPollMinutes     = "stasharr.watcher.poll_minutes"
 	WatcherCreateMissing   = "stasharr.watcher.create_missing"
+	WatcherFindGroups      = "stasharr.watcher.find_groups"
+	GroupsLastRun          = "stasharr.groups.last_run"
 	ReelDuration           = "stasharr.reels.duration"
 	ReelCount              = "stasharr.reels.count"
 )
@@ -2106,6 +2108,10 @@ func (i *Config) GetWatcherGenerateMedia() bool { return i.getBoolDefault(Watche
 // GetWatcherCreateMissing reports whether auto-import creates studios,
 // performers and tags that are not in the library yet.
 func (i *Config) GetWatcherCreateMissing() bool { return i.getBoolDefault(WatcherCreateMissing, true) }
+
+// GetWatcherFindGroups is whether scenes are linked to the movie (group)
+// they are part of, after identify and again daily for scenes without one.
+func (i *Config) GetWatcherFindGroups() bool { return i.getBoolDefault(WatcherFindGroups, true) }
 
 // GetWatcherPollMinutes returns how often to rescan for changes that file
 // system events miss, such as network shares. 0 disables polling.

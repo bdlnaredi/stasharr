@@ -50,6 +50,8 @@ type LibraryWatcherConfig {
   debounce_seconds: Int!
   "Identify new scenes after scanning"
   identify: Boolean!
+  "Link new scenes to the movie they are part of, and look again every day for scenes without one"
+  find_groups: Boolean!
   "Generate a reel for new scenes after identifying"
   generate_reels: Boolean!
   "Generate covers, previews and sprites for new files"
@@ -86,6 +88,7 @@ input LibraryWatcherConfigInput {
   enabled: Boolean
   debounce_seconds: Int
   identify: Boolean
+  find_groups: Boolean
   generate_reels: Boolean
   generate_media: Boolean
   create_missing: Boolean
@@ -117,6 +120,8 @@ extend type Mutation {
   libraryWatcherCheckNow: Boolean!
   "Editor or admin. Identifies scenes that have no studio or no performers again. Returns the job id."
   libraryWatcherReidentify: ID!
+  "Editor or admin. Looks up the movie of scenes that have none (again: also ones checked in the last week). Returns the job id."
+  findSceneGroups(again: Boolean): ID!
   "Admin only"
   configureLibraryWatcher(input: LibraryWatcherConfigInput!): LibraryWatcherConfig!
 }

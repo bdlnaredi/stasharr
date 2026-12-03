@@ -507,6 +507,17 @@ func (w *LibraryWatcher) afterScan(ctx context.Context, progress *job.Progress, 
 
 	notifyNewScenes(ctx, intIDs, cfg.GetWatcherIdentify())
 
+	if cfg.GetWatcherFindGroups() {
+		// identify does not set the movie, so look it up now; scenes
+		// without one are tried again by the daily backfill
+		groupIDs := intIDs
+		mgr.JobManager.Add(ctx, "Auto-import: finding movies", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
+			n := LinkSceneGroups(ctx, groupIDs, progress)
+			logger.Infof("[groups] linked %d of %d new scene(s) to their movie", n, len(groupIDs))
+			return nil
+		}))
+	}
+
 	if cfg.GetRenamerEnabled() {
 		// jobs run in order, so the files are renamed before media is generated
 		mgr.JobManager.Add(ctx, "Auto-import: renaming files", &RenameJob{SceneIDs: intIDs})
