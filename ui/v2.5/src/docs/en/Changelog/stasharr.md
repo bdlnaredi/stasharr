@@ -20,6 +20,10 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
   scenes to their movie. It is on by default.
 
 ### Scrapers
+- Script scrapers work again: the Docker image now has Python with the
+  libraries community scrapers use (requests, lxml, cloudscraper,
+  stashapp-tools and others). Without it scrapers such as Reptyle stopped
+  with "error running scraper script".
 - The few scrapers that asked to look like a Chrome browser (`useSurf`)
   now send a normal request with a Chrome user agent. The library that
   did this can no longer be downloaded, which stopped Stasharr from

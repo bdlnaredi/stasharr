@@ -37,7 +37,13 @@ RUN make flags-release flags-pie stash
 
 # Final Runnable Image
 FROM alpine:latest
-RUN apk add --no-cache ca-certificates vips-tools ffmpeg
+RUN apk add --no-cache ca-certificates vips-tools ffmpeg tzdata \
+    python3 py3-pip py3-requests py3-requests-toolbelt py3-lxml py3-yaml \
+    py3-beautifulsoup4 py3-dateutil ruby \
+  && pip install --no-cache-dir --break-system-packages \
+    cloudscraper mechanicalsoup stashapp-tools \
+  && gem install --no-document faker
+# script scrapers (most community scrapers) run with python3
 COPY --from=backend /stash/stash /usr/bin/
 ENV STASH_CONFIG_FILE=/root/.stash/config.yml
 EXPOSE 2704
