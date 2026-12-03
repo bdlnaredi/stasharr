@@ -17,8 +17,6 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
-	"github.com/enetx/g"
-	"github.com/enetx/surf"
 	jsoniter "github.com/json-iterator/go"
 	"golang.org/x/net/html/charset"
 
@@ -27,16 +25,15 @@ import (
 
 const scrapeDefaultSleep = time.Second * 2
 
+const surfUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 var proxyAuthRE = regexp.MustCompile(`^(https?:\/\/)(([\P{Cc}]+):([\P{Cc}]+)@)?(([a-zA-Z0-9][a-zA-Z0-9.-]*)(:[0-9]{1,5})?)`)
 
 func loadURL(ctx context.Context, loadURL string, client *http.Client, def Definition, globalConfig GlobalConfig) (io.Reader, error) {
 	driverOptions := def.DriverOptions
 	if driverOptions != nil {
-		switch {
-		case driverOptions.UseCDP:
+		if driverOptions.UseCDP {
 			return urlFromCDP(ctx, loadURL, *driverOptions, globalConfig)
-		case driverOptions.UseSurf:
-			return urlFromSurf(ctx, loadURL, *driverOptions, def, globalConfig)
 		}
 	}
 
@@ -62,6 +59,12 @@ func loadURL(ctx context.Context, loadURL string, client *http.Client, def Defin
 	}
 
 	userAgent := globalConfig.GetScraperUserAgent()
+	if userAgent == "" && driverOptions != nil && driverOptions.UseSurf {
+		// Stasharr: the surf library (browser TLS emulation) can no longer be
+		// downloaded, so scrapers that asked for it get a plain request that
+		// looks like Chrome
+		userAgent = surfUserAgent
+	}
 	if userAgent != "" {
 		req.Header.Set("User-Agent", userAgent)
 	}
@@ -72,72 +75,6 @@ func loadURL(ctx context.Context, loadURL string, client *http.Client, def Defin
 				req.Header.Set(h.Key, h.Value)
 				logger.Debugf("[scraper] adding header <%s:%s>", h.Key, h.Value)
 			}
-		}
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("http error %d:%s", resp.StatusCode, http.StatusText(resp.StatusCode))
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	bodyReader := bytes.NewReader(body)
-	printCookies(jar, def, "Jar cookies found for scraper urls")
-	return charset.NewReader(bodyReader, resp.Header.Get("Content-Type"))
-}
-
-// func urlFromSurf uses enetx/surf with TLS browser emulation to bypass fingerprint-based blocking.
-// this is a step down from CDP but faster and more lightweight and can succeed where CDP might fail
-func urlFromSurf(ctx context.Context, loadURL string, driverOptions scraperDriverOptions, def Definition, globalConfig GlobalConfig) (io.Reader, error) {
-	// get cookies
-	jar, err := def.jar()
-	if err != nil {
-		return nil, fmt.Errorf("error creating cookie jar: %w", err)
-	}
-
-	// create client
-	builder := surf.NewClient().
-		Builder().
-		Impersonate().Chrome()
-
-	// get global proxy
-	proxyURL := globalConfig.GetProxy()
-	if proxyURL != "" {
-		builder = builder.Proxy(g.String(proxyURL))
-	}
-
-	client := builder.
-		Build().
-		Unwrap().
-		Std() // use stdlib adapter
-
-	// pass in jar directly
-	client.Jar = jar
-
-	// try to mimic normal method above
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, loadURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	// remove User-Agent header. This undermines TLS fingerprinting
-	// because of GREASE (RFC 8701)
-	// older fingerprints + UAs are still sustainable.
-	for _, h := range driverOptions.Headers {
-		if h.Key != "" {
-			if strings.ToLower(h.Key) == "user-agent" {
-				continue
-			}
-			req.Header.Set(h.Key, h.Value)
-			logger.Debugf("[scraper] adding header <%s:%s>", h.Key, h.Value)
 		}
 	}
 

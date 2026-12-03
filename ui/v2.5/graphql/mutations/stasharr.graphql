@@ -59,6 +59,10 @@ mutation LibraryWatcherReidentify {
   libraryWatcherReidentify
 }
 
+mutation FindSceneGroups($again: Boolean) {
+  findSceneGroups(again: $again)
+}
+
 mutation LibraryWatcherCheckNow {
   libraryWatcherCheckNow
 }

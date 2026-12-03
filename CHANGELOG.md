@@ -7,6 +7,27 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Movies
+- Scenes are now linked to the movie (group) they are part of. Identify
+  never set it, so after auto-import identifies new scenes, Stasharr looks
+  the movie up on ThePornDB and with the scrapers that read the scene's
+  links (data18, Adult Empire and studio scrapers, for example). A movie
+  already in the library is linked by name; a new one is added with its
+  date, studio, director, description, links and cover.
+- Scenes still without a movie are tried again every day at the
+  maintenance hour, so scenes imported before this, or whose movie was
+  added to the sources later, get linked too. A scene where nothing was
+  found is retried after a week.
+- Turn it on or off, or run it now, under Settings → Auto-import → Link
+  scenes to their movie. It is on by default.
+
+### Scrapers
+- The few scrapers that asked to look like a Chrome browser (`useSurf`)
+  now send a normal request with a Chrome user agent. The library that
+  did this can no longer be downloaded, which stopped Stasharr from
+  building. Sites that check the browser's connection closely may block
+  those scrapers; use `useCDP` with Chrome for them.
+
 ### Player
 - The back 10 / forward 10 buttons beside the play button on the website
   player are back: Stasharr now draws its own, so they always show and

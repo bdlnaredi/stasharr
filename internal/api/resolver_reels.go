@@ -164,6 +164,7 @@ func watcherConfig() *LibraryWatcherConfig {
 		Enabled:         cfg.GetWatcherEnabled(),
 		DebounceSeconds: cfg.GetWatcherDebounceSeconds(),
 		Identify:        cfg.GetWatcherIdentify(),
+		FindGroups:      cfg.GetWatcherFindGroups(),
 		GenerateReels:   cfg.GetWatcherGenerateReels(),
 		GenerateMedia:   cfg.GetWatcherGenerateMedia(),
 		CreateMissing:   cfg.GetWatcherCreateMissing(),
@@ -218,6 +219,9 @@ func (r *mutationResolver) ConfigureLibraryWatcher(ctx context.Context, input Li
 	}
 	if input.Identify != nil {
 		cfg.SetBool(config.WatcherIdentify, *input.Identify)
+	}
+	if input.FindGroups != nil {
+		cfg.SetBool(config.WatcherFindGroups, *input.FindGroups)
 	}
 	if input.ReelsEnabled != nil {
 		cfg.SetBool(config.ReelsEnabled, *input.ReelsEnabled)
@@ -302,5 +306,13 @@ func (r *mutationResolver) LibraryWatcherReidentify(ctx context.Context) (string
 	}
 	j := job.MakeJobExec(manager.ReidentifyIncomplete)
 	jobID := manager.GetInstance().JobManager.Add(context.WithoutCancel(access.WithPrincipal(ctx, nil)), "Auto-import: identify incomplete scenes", j)
+	return strconv.Itoa(jobID), nil
+}
+
+func (r *mutationResolver) FindSceneGroups(ctx context.Context, again *bool) (string, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return "", err
+	}
+	jobID := manager.GetInstance().StartGroupBackfill(context.WithoutCancel(access.WithPrincipal(ctx, nil)), again != nil && *again)
 	return strconv.Itoa(jobID), nil
 }

@@ -32,6 +32,7 @@ export const AutoImportPanel: React.FC = () => {
   const [generateReels] = GQL.useGenerateReelsMutation();
   const [checkNow] = GQL.useLibraryWatcherCheckNowMutation();
   const [reidentify] = GQL.useLibraryWatcherReidentifyMutation();
+  const [findGroups] = GQL.useFindSceneGroupsMutation();
   const [saving, setSaving] = useState(false);
 
   if (loading || !data) return <LoadingIndicator />;
@@ -66,6 +67,17 @@ export const AutoImportPanel: React.FC = () => {
       await reidentify();
       Toast.success(
         "Identifying scenes that have no studio or performers. See Settings → Tasks for progress."
+      );
+    } catch (e) {
+      Toast.error(e);
+    }
+  }
+
+  async function onFindGroups() {
+    try {
+      await findGroups({ variables: { again: true } });
+      Toast.success(
+        "Looking for the movies your scenes are part of. See Settings → Tasks for progress."
       );
     } catch (e) {
       Toast.error(e);
@@ -229,6 +241,27 @@ export const AutoImportPanel: React.FC = () => {
           >
             Identify again
           </Button>
+        </Row>
+
+        <Row
+          heading="Link scenes to their movie"
+          sub="Identify does not set the movie a scene is part of. This looks it up on ThePornDB and with the scrapers that read the scene's links, then links the movie, adding it with its cover when it is not in your library yet. Scenes without a movie are tried again every day; ones not found are retried after a week."
+        >
+          <div className="d-flex align-items-center" style={{ gap: "0.75rem" }}>
+            <Form.Switch
+              id="watcher-find-groups"
+              disabled={disabled}
+              checked={cfg.find_groups}
+              onChange={() => save({ find_groups: !cfg.find_groups })}
+            />
+            <Button
+              variant="secondary"
+              disabled={saving}
+              onClick={() => onFindGroups()}
+            >
+              Find movies now
+            </Button>
+          </div>
         </Row>
 
         <Row

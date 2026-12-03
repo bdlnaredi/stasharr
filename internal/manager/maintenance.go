@@ -86,6 +86,13 @@ func (s *Manager) runDueMaintenance() {
 			s.StartResync(context.Background())
 		}
 	}
+
+	// look again for the movie of scenes that have none
+	if cfg.GetWatcherFindGroups() && cfg.GetLastRun(config.GroupsLastRun).Before(startOfToday) {
+		cfg.SetLastRun(config.GroupsLastRun, now)
+		_ = cfg.Write()
+		s.StartGroupBackfill(context.Background(), false)
+	}
 }
 
 // ---------------------------------------------------------------- backups
