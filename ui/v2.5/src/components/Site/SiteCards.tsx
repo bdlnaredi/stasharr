@@ -345,6 +345,27 @@ export const StudioTile: React.FC<{
   );
 };
 
+// a movie as its box cover, with the year and how many scenes it has
+export const MovieTile: React.FC<{ movie: GQL.SiteMovieCardFragment }> = ({ movie }) => {
+  const hasCover = movie.front_image_path && !movie.front_image_path.includes("default=true");
+  const year = movie.date ? movie.date.slice(0, 4) : null;
+  return (
+    <Link to={`/site/movie/${movie.id}`} className="site-movie-tile">
+      <div className="site-movie-cover">
+        {hasCover ? (
+          <img src={movie.front_image_path!} alt={movie.name} loading="lazy" />
+        ) : (
+          <span>{movie.name}</span>
+        )}
+      </div>
+      <div className="site-studio-name">{movie.name}</div>
+      <div className="site-model-meta">
+        {[year, movie.studio?.name, count(movie.scene_count, "scene")].filter(Boolean).join(" · ")}
+      </div>
+    </Link>
+  );
+};
+
 export const CategoryTile: React.FC<{
   tag: {
     id: string;
