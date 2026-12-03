@@ -391,6 +391,7 @@ fun PhotoViewer(state: PagedState<Photo>, start: Int, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ZoomableImage(p: Photo, active: Boolean) {
     var scale by remember { mutableFloatStateOf(1f) }
