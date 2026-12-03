@@ -21,6 +21,13 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 - Turn it on or off, or run it now, under Settings → Auto-import → Link
   scenes to their movie. It is on by default.
 
+### Scrapers
+- The few scrapers that asked to look like a Chrome browser (`useSurf`)
+  now send a normal request with a Chrome user agent. The library that
+  did this can no longer be downloaded, which stopped Stasharr from
+  building. Sites that check the browser's connection closely may block
+  those scrapers; use `useCDP` with Chrome for them.
+
 ### Player
 - The back 10 / forward 10 buttons beside the play button on the website
   player are back: Stasharr now draws its own, so they always show and
