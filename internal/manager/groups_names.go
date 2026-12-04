@@ -38,7 +38,7 @@ var (
 	releaseJunkRe = regexp.MustCompile(`(?i)\b(?:xxx|\d{3,4}p|4k|uhd|hd|sd|web[\s.-]?dl|webrip|dvdrip|bdrip|bluray|hevc|x26[45]|h26[45]|avc|aac|mp4|split\s?scenes?|repack|proper|internal)\b`)
 	yearRe        = regexp.MustCompile(`[\s(\[]*\b(?:19[5-9]\d|20[0-4]\d)\b[)\]]*`)
 	bracketsRe    = regexp.MustCompile(`\[[^\]]*\]|\{[^}]*\}`)
-	spacesRe      = regexp.MustCompile(`\s+`)
+	titleSpacesRe = regexp.MustCompile(`\s+`)
 	folderYearRe  = regexp.MustCompile(`[(\[](?:19[5-9]\d|20[0-4]\d)[)\]]`)
 	volumeRe      = regexp.MustCompile(`(?i)\b(?:vol(?:ume)?\.?|#)\s*\d+\b`)
 )
@@ -65,7 +65,7 @@ func cleanTitle(s string) string {
 	s = bracketsRe.ReplaceAllString(s, " ")
 	s = releaseJunkRe.ReplaceAllString(s, " ")
 	s = yearRe.ReplaceAllString(s, " ")
-	s = spacesRe.ReplaceAllString(s, " ")
+	s = titleSpacesRe.ReplaceAllString(s, " ")
 	s = strings.Trim(s, " -–—,:;.#(")
 	// "big movie 3" from a file name reads better as "Big Movie 3"
 	if s == strings.ToLower(s) {
