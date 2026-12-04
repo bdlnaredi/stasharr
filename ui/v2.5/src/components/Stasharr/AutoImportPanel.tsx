@@ -245,7 +245,7 @@ export const AutoImportPanel: React.FC = () => {
 
         <Row
           heading="Link scenes to their movie"
-          sub="Identify does not set the movie a scene is part of. This looks it up on ThePornDB and with the scrapers that read the scene's links, then links the movie, adding it with its cover when it is not in your library yet. Scenes without a movie are tried again every day; ones not found are retried after a week."
+          sub="Identify does not set the movie a scene is part of. This looks it up on ThePornDB and with the scrapers that read the scene's links, then links the movie, adding it with its cover when it is not in your library yet. Scenes without a movie are tried again every day; ones not found are retried after a week. Installing the AdultEmpire, Hotmovies or Dorcel Vision scrapers finds more."
         >
           <div className="d-flex align-items-center" style={{ gap: "0.75rem" }}>
             <Form.Switch
@@ -262,6 +262,18 @@ export const AutoImportPanel: React.FC = () => {
               Find movies now
             </Button>
           </div>
+        </Row>
+
+        <Row
+          heading="Also use titles, file and folder names"
+          sub={'Reads the movie from names like "Big Movie 3 - Scene 2", "Big.Movie.3.Scene.02.mp4" or a folder such as "Big Movie 3 (2019)" holding several scenes, then matches it to a movie you have or searches the movie scrapers for it. Folders named after a studio or performer are skipped.'}
+        >
+          <Form.Switch
+            id="watcher-find-groups-names"
+            disabled={disabled || !cfg.find_groups}
+            checked={cfg.find_groups_from_names}
+            onChange={() => save({ find_groups_from_names: !cfg.find_groups_from_names })}
+          />
         </Row>
 
         <Row

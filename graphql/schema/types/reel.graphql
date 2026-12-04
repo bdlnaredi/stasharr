@@ -52,6 +52,8 @@ type LibraryWatcherConfig {
   identify: Boolean!
   "Link new scenes to the movie they are part of, and look again every day for scenes without one"
   find_groups: Boolean!
+  "Also read movie names from scene titles, file names and folders"
+  find_groups_from_names: Boolean!
   "Generate a reel for new scenes after identifying"
   generate_reels: Boolean!
   "Generate covers, previews and sprites for new files"
@@ -89,6 +91,7 @@ input LibraryWatcherConfigInput {
   debounce_seconds: Int
   identify: Boolean
   find_groups: Boolean
+  find_groups_from_names: Boolean
   generate_reels: Boolean
   generate_media: Boolean
   create_missing: Boolean

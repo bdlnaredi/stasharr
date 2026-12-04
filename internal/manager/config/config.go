@@ -2088,6 +2088,7 @@ const (
 	WatcherCreateMissing   = "stasharr.watcher.create_missing"
 	WatcherFindGroups      = "stasharr.watcher.find_groups"
 	GroupsLastRun          = "stasharr.groups.last_run"
+	GroupsFromNames        = "stasharr.groups.from_names"
 	ReelDuration           = "stasharr.reels.duration"
 	ReelCount              = "stasharr.reels.count"
 )
@@ -2112,6 +2113,10 @@ func (i *Config) GetWatcherCreateMissing() bool { return i.getBoolDefault(Watche
 // GetWatcherFindGroups is whether scenes are linked to the movie (group)
 // they are part of, after identify and again daily for scenes without one.
 func (i *Config) GetWatcherFindGroups() bool { return i.getBoolDefault(WatcherFindGroups, true) }
+
+// GetGroupsFromNames is whether movie names are also read from scene
+// titles, file names and folders.
+func (i *Config) GetGroupsFromNames() bool { return i.getBoolDefault(GroupsFromNames, true) }
 
 // GetWatcherPollMinutes returns how often to rescan for changes that file
 // system events miss, such as network shares. 0 disables polling.

@@ -85,6 +85,7 @@ fragment LibraryWatcherConfigData on LibraryWatcherConfig {
   debounce_seconds
   identify
   find_groups
+  find_groups_from_names
   generate_reels
   generate_media
   create_missing
