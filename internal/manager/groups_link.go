@@ -37,7 +37,7 @@ import (
 const groupRecheckAfter = 7 * 24 * time.Hour
 
 // a backfill run looks at this many scenes at most
-const groupBatchSize = 300
+const groupBatchSize = 500
 
 // foundGroup is a movie a source says the scene is part of.
 type foundGroup struct {
@@ -228,11 +228,15 @@ func scraperGroups(ctx context.Context, urls []string) []foundGroup {
 // ---------------------------------------------------------------- linking
 
 // findSceneGroups asks every source about one scene.
-func findSceneGroups(ctx context.Context, sceneID int) ([]foundGroup, error) {
+func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers []*scraper.Scraper) ([]foundGroup, error) {
 	mgr := GetInstance()
 	r := mgr.Repository
 	var urls []string
 	var tpdbID string
+	info := sceneInfo{Studios: gi.studios}
+	for _, p := range mgr.Config.GetStashPaths() {
+		info.Roots = append(info.Roots, p.Path)
+	}
 	box := tpdbBox(mgr.Config.GetStashBoxes())
 	err := r.WithReadTxn(ctx, func(ctx context.Context) error {
 		s, err := r.Scene.Find(ctx, sceneID)
@@ -246,6 +250,25 @@ func findSceneGroups(ctx context.Context, sceneID int) ([]foundGroup, error) {
 			return err
 		}
 		urls = s.URLs.List()
+		info.Title = s.Title
+		info.Path = s.Path
+		if s.StudioID != nil {
+			if st, err := r.Studio.Find(ctx, *s.StudioID); err == nil && st != nil {
+				info.Studio = st.Name
+			}
+		}
+		if err := s.LoadPerformerIDs(ctx, r.Scene); err == nil {
+			if ps, err := r.Performer.FindMany(ctx, s.PerformerIDs.List()); err == nil {
+				for _, p := range ps {
+					if p != nil {
+						info.Performers = append(info.Performers, p.Name)
+					}
+				}
+			}
+		}
+		if n, err := sqlite.FolderSceneCount(ctx, sceneID); err == nil {
+			info.FolderCount = n
+		}
 		if box != nil {
 			for _, id := range s.StashIDs.List() {
 				if strings.EqualFold(strings.TrimRight(id.Endpoint, "/"), strings.TrimRight(box.Endpoint, "/")) {
@@ -270,6 +293,39 @@ func findSceneGroups(ctx context.Context, sceneID int) ([]foundGroup, error) {
 	if len(found) == 0 && len(urls) > 0 {
 		found = append(found, scraperGroups(ctx, urls)...)
 	}
+	// a movie the scrapers only named: read its own page for the details
+	for i := range found {
+		if found[i].StoredID == nil {
+			if _, ok := gi.find(found[i].Name); !ok {
+				fillGroupDetails(ctx, &found[i])
+			}
+		}
+	}
+
+	// the title, file name and folder
+	if len(found) == 0 && mgr.Config.GetGroupsFromNames() {
+		for _, h := range nameHints(info) {
+			// a movie already in the library
+			if id, ok := gi.find(h.Name); ok {
+				sid := strconv.Itoa(id)
+				found = append(found, foundGroup{StoredID: &sid, Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From})
+				break
+			}
+			// a movie the scrapers know
+			if f := searchMovie(ctx, h.Name, searchers); f != nil {
+				if f.SceneIndex == nil {
+					f.SceneIndex = h.SceneIndex
+				}
+				found = append(found, *f)
+				break
+			}
+			// only the name: from a scene number or a folder of scenes
+			if h.Strong {
+				found = append(found, foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From})
+				break
+			}
+		}
+	}
 
 	// the same movie from two sources counts once
 	seen := map[string]bool{}
@@ -285,11 +341,15 @@ func findSceneGroups(ctx context.Context, sceneID int) ([]foundGroup, error) {
 }
 
 // groupIDFor finds the movie in the library, or adds it.
-func groupIDFor(ctx context.Context, r models.Repository, g foundGroup) (int, bool, error) {
+func groupIDFor(ctx context.Context, r models.Repository, gi *groupIndex, g foundGroup) (int, bool, error) {
 	if g.StoredID != nil {
 		if id, err := strconv.Atoi(*g.StoredID); err == nil {
 			return id, false, nil
 		}
+	}
+	// by name or alias, ignoring case, punctuation and "Vol."/"Volume"
+	if id, ok := gi.find(g.Name); ok {
+		return id, false, nil
 	}
 	existing, err := r.Group.FindByName(ctx, g.Name, true)
 	if err != nil {
@@ -319,6 +379,7 @@ func groupIDFor(ctx context.Context, r models.Repository, g foundGroup) (int, bo
 	if err := r.Group.Create(ctx, &n); err != nil {
 		return 0, false, err
 	}
+	gi.add(n.ID, n.Name)
 	return n.ID, true, nil
 }
 
@@ -328,6 +389,8 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 	mgr := GetInstance()
 	r := mgr.Repository
 	linked := 0
+	gi := loadGroupIndex(ctx)
+	searchers := movieSearchScrapers()
 	if progress != nil {
 		progress.SetTotal(len(sceneIDs))
 	}
@@ -339,7 +402,7 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 			// be gentle with ThePornDB and the scraped sites
 			time.Sleep(time.Second)
 		}
-		found, err := findSceneGroups(ctx, id)
+		found, err := findSceneGroups(ctx, id, gi, searchers)
 		if err != nil {
 			logger.Warnf("[groups] scene %d: %v", id, err)
 		}
@@ -365,7 +428,7 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 			}
 			var add []models.GroupsScenes
 			for _, g := range found {
-				gid, created, err := groupIDFor(ctx, r, g)
+				gid, created, err := groupIDFor(ctx, r, gi, g)
 				if err != nil {
 					return err
 				}

@@ -43,6 +43,23 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
   with what changed, so it can be brought into Stasharr.
 
 ### Movies
+- Finds many more movies:
+  - Scenes without a ThePornDB ID or a link are looked up too.
+  - The movie's name is read from the scene's title, file name or folder
+    ("Big Movie 3 - Scene 2", "Big.Movie.3.2019.Scene.02.mp4", or a
+    folder like "Big Movie 3 (2019)" holding several scenes), with the
+    scene number. Folders named after a studio or performer are skipped.
+  - That name is matched to a movie you already have, or searched with
+    the movie scrapers you have installed that can search by name
+    (AdultEmpire, Hotmovies, Dorcel Vision), which give the cover, date
+    and studio.
+  - Movies a scraper only named get their details from their own page.
+  - Matching ignores case, punctuation, "The", "&"/"and" and
+    "Vol."/"Volume", and checks aliases, so the same movie is not added
+    twice.
+  - Each daily run looks at up to 500 scenes.
+  - Turn the name reading off under Settings → Auto-import → "Also use
+    titles, file and folder names".
 - The website now has movies: a **Movies** page in the menu (newest, most
   scenes or A–Z, with box covers), and a page for each movie with its
   cover, studio, date, length, director, description and its scenes in

@@ -161,22 +161,23 @@ func watcherConfig() *LibraryWatcherConfig {
 	mgr := manager.GetInstance()
 	cfg := mgr.Config
 	ret := &LibraryWatcherConfig{
-		Enabled:         cfg.GetWatcherEnabled(),
-		DebounceSeconds: cfg.GetWatcherDebounceSeconds(),
-		Identify:        cfg.GetWatcherIdentify(),
-		FindGroups:      cfg.GetWatcherFindGroups(),
-		GenerateReels:   cfg.GetWatcherGenerateReels(),
-		GenerateMedia:   cfg.GetWatcherGenerateMedia(),
-		CreateMissing:   cfg.GetWatcherCreateMissing(),
-		AudioEnabled:    cfg.GetAudioEnabled(),
-		AudioExtensions: cfg.GetAudioExtensions(),
-		PollMinutes:     cfg.GetWatcherPollMinutes(),
-		ReelDuration:    cfg.GetReelDuration(),
-		ReelCount:       cfg.GetReelCount(),
-		ReelsEnabled:    cfg.GetReelsEnabled(),
-		ReelsAi:         cfg.GetReelsAI(),
-		IdentifySources: manager.IdentifySourceNames(cfg),
-		WatchedPaths:    []string{},
+		Enabled:             cfg.GetWatcherEnabled(),
+		DebounceSeconds:     cfg.GetWatcherDebounceSeconds(),
+		Identify:            cfg.GetWatcherIdentify(),
+		FindGroups:          cfg.GetWatcherFindGroups(),
+		FindGroupsFromNames: cfg.GetGroupsFromNames(),
+		GenerateReels:       cfg.GetWatcherGenerateReels(),
+		GenerateMedia:       cfg.GetWatcherGenerateMedia(),
+		CreateMissing:       cfg.GetWatcherCreateMissing(),
+		AudioEnabled:        cfg.GetAudioEnabled(),
+		AudioExtensions:     cfg.GetAudioExtensions(),
+		PollMinutes:         cfg.GetWatcherPollMinutes(),
+		ReelDuration:        cfg.GetReelDuration(),
+		ReelCount:           cfg.GetReelCount(),
+		ReelsEnabled:        cfg.GetReelsEnabled(),
+		ReelsAi:             cfg.GetReelsAI(),
+		IdentifySources:     manager.IdentifySourceNames(cfg),
+		WatchedPaths:        []string{},
 	}
 	if ret.IdentifySources == nil {
 		ret.IdentifySources = []string{}
@@ -222,6 +223,9 @@ func (r *mutationResolver) ConfigureLibraryWatcher(ctx context.Context, input Li
 	}
 	if input.FindGroups != nil {
 		cfg.SetBool(config.WatcherFindGroups, *input.FindGroups)
+	}
+	if input.FindGroupsFromNames != nil {
+		cfg.SetBool(config.GroupsFromNames, *input.FindGroupsFromNames)
 	}
 	if input.ReelsEnabled != nil {
 		cfg.SetBool(config.ReelsEnabled, *input.ReelsEnabled)
