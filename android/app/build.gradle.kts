@@ -96,6 +96,8 @@ dependencies {
     implementation("androidx.media3:media3-cast:$media3")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // home screen widgets
     implementation("androidx.glance:glance-appwidget:1.1.1")
