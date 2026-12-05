@@ -8,7 +8,7 @@ import { MovieReview } from "./MovieReview";
 
 type Config = GQL.LibraryWatcherConfigDataFragment;
 
-const Row: React.FC<{ heading: string; sub?: React.ReactNode }> = ({
+const Row: React.FC<{ heading: string; sub?: React.ReactNode; children?: React.ReactNode }> = ({
   heading,
   sub,
   children,
