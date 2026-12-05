@@ -1,5 +1,8 @@
 package app.stasharr.player
 
+import androidx.fragment.app.FragmentActivity
+import app.stasharr.lock.LockGate
+import app.stasharr.lock.signOutAndRestart
 import app.stasharr.widget.SceneWidget
 import app.stasharr.ui.Tv
 import android.app.PendingIntent
@@ -19,7 +22,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
 import android.view.LayoutInflater
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -69,7 +71,7 @@ data class Source(val label: String, val url: String) {
 }
 
 @OptIn(UnstableApi::class)
-class PlayerActivity : ComponentActivity() {
+class PlayerActivity : FragmentActivity() {
 
     companion object {
         private const val EXTRA_ID = "id"
@@ -246,7 +248,9 @@ class PlayerActivity : ComponentActivity() {
 
         setContent {
             StasharrTheme {
-                PlayerScreen(this)
+                LockGate(onSignOut = { signOutAndRestart(this) }) {
+                    PlayerScreen(this)
+                }
             }
         }
 

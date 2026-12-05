@@ -16,6 +16,18 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
   - queues skipping scenes that have no file
   - updated translations
 
+### App lock (Android)
+- Under You → **App lock**: the app asks for your fingerprint (or face) or
+  a 4–8 digit PIN when it opens, and again after it was away for the time
+  you choose (at once, 1, 5 or 15 minutes). Covers the player too.
+- While on, Stasharr shows blank in recent apps and blocks screenshots and
+  screen recording (can be turned off).
+- The PIN is kept only on the phone, as a salted hash. After 5 wrong PINs
+  you wait 30 seconds, doubling each time. Works with a TV remote.
+- Forgot the PIN? The lock screen can sign you out; sign in again with
+  your Stasharr password and set a new PIN.
+- Fingerprint needs Android 9 or newer; older phones use the PIN.
+
 ### Photos
 - The website has a **Photos** section: galleries (newest, most photos or
   A–Z), every photo, and a page for each gallery with its models, tags and
