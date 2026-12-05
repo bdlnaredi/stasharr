@@ -4,6 +4,7 @@ import * as GQL from "src/core/generated-graphql";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { useToast } from "src/hooks/Toast";
 import { useCurrentUser } from "./CurrentUser";
+import { MovieReview } from "./MovieReview";
 
 type Config = GQL.LibraryWatcherConfigDataFragment;
 
@@ -245,7 +246,7 @@ export const AutoImportPanel: React.FC = () => {
 
         <Row
           heading="Link scenes to their movie"
-          sub="Identify does not set the movie a scene is part of. This looks it up on ThePornDB and with the scrapers that read the scene's links, then links the movie, adding it with its cover when it is not in your library yet. Scenes without a movie are tried again every day; ones not found are retried after a week. Installing the AdultEmpire, Hotmovies or Dorcel Vision scrapers finds more."
+          sub="Identify does not set the movies a scene is part of. Stasharr asks, in this order, and stops at the first that is sure: ThePornDB (the scene's listing, then its movie search), the studio's own page of the scene, then Adult DVD Empire (install its AdultEmpire scraper). Every movie that source names is linked, as a scene can be in several. Many scenes are in no movie: those are tried again after a week, a month and three months, then left alone. Find movies now tries them all again."
         >
           <div className="d-flex align-items-center" style={{ gap: "0.75rem" }}>
             <Form.Switch
@@ -266,7 +267,7 @@ export const AutoImportPanel: React.FC = () => {
 
         <Row
           heading="Also use titles, file and folder names"
-          sub={'Reads the movie from names like "Big Movie 3 - Scene 2", "Big.Movie.3.Scene.02.mp4" or a folder such as "Big Movie 3 (2019)" holding several scenes, then matches it to a movie you have or searches the movie scrapers for it. Folders named after a studio or performer are skipped.'}
+          sub={'Reads a movie name from names like "Big Movie 3 - Scene 2", "Big.Movie.3.Scene.02.mp4" or a folder such as "Big Movie 3 (2019)", then looks for it among your movies and with the movie scrapers (AdultEmpire, Hotmovies). It links on its own only when the movie shares a performer or the studio with the scene; otherwise it becomes a suggestion below. A name alone never adds a movie.'}
         >
           <Form.Switch
             id="watcher-find-groups-names"
@@ -275,6 +276,17 @@ export const AutoImportPanel: React.FC = () => {
             onChange={() => save({ find_groups_from_names: !cfg.find_groups_from_names })}
           />
         </Row>
+
+        <div className="setting">
+          <div className="w-100">
+            <h3>Movie suggestions and automatic links</h3>
+            <div className="sub-heading">
+              Approve or reject the movies Stasharr is not sure about, and undo any it linked on its own. Rejected and
+              undone ones are never linked or suggested again.
+            </div>
+            <MovieReview />
+          </div>
+        </div>
 
         <Row
           heading="Generate covers, previews and sprites"

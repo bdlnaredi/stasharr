@@ -15,6 +15,7 @@ import (
 	"github.com/stashapp/stash/pkg/job"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/sliceutil/stringslice"
+	"github.com/stashapp/stash/pkg/sqlite"
 )
 
 func (r *Resolver) Reel() ReelResolver { return &reelResolver{r} }
@@ -319,4 +320,106 @@ func (r *mutationResolver) FindSceneGroups(ctx context.Context, again *bool) (st
 	}
 	jobID := manager.GetInstance().StartGroupBackfill(context.WithoutCancel(access.WithPrincipal(ctx, nil)), again != nil && *again)
 	return strconv.Itoa(jobID), nil
+}
+
+func (r *queryResolver) MovieLinks(ctx context.Context, status string, page *int, perPage *int) (*MovieLinksResult, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return nil, err
+	}
+	statuses := []string{status}
+	if status == sqlite.GroupLinkLinked {
+		statuses = append(statuses, sqlite.GroupLinkApproved)
+	}
+	p, per := 1, 25
+	if page != nil && *page > 0 {
+		p = *page
+	}
+	if perPage != nil && *perPage > 0 && *perPage <= 200 {
+		per = *perPage
+	}
+	ret := &MovieLinksResult{Links: []*MovieLink{}}
+	err := r.withReadTxn(ctx, func(ctx context.Context) error {
+		list, n, err := sqlite.GroupLinks(ctx, statuses, p, per)
+		if err != nil {
+			return err
+		}
+		ret.Count = n
+		var sceneIDs, groupIDs []int
+		for _, l := range list {
+			sceneIDs = append(sceneIDs, l.SceneID)
+			if l.GroupID != nil {
+				groupIDs = append(groupIDs, *l.GroupID)
+			}
+		}
+		scenes := map[int]*models.Scene{}
+		if len(sceneIDs) > 0 {
+			found, err := r.repository.Scene.FindMany(ctx, sceneIDs)
+			if err != nil {
+				return err
+			}
+			for _, s := range found {
+				if s != nil {
+					scenes[s.ID] = s
+				}
+			}
+		}
+		groups := map[int]*models.Group{}
+		if len(groupIDs) > 0 {
+			found, err := r.repository.Group.FindMany(ctx, groupIDs)
+			if err != nil {
+				return err
+			}
+			for _, g := range found {
+				if g != nil {
+					groups[g.ID] = g
+				}
+			}
+		}
+		for _, l := range list {
+			ml := &MovieLink{
+				ID:         strconv.Itoa(l.ID),
+				Scene:      scenes[l.SceneID],
+				GroupName:  l.GroupName,
+				SceneIndex: l.SceneIndex,
+				Source:     l.Source,
+				Reason:     l.Reason,
+				Status:     l.Status,
+				CreatedAt:  l.CreatedAt.Timestamp,
+			}
+			if l.GroupID != nil {
+				ml.Group = groups[*l.GroupID]
+			}
+			ret.Links = append(ret.Links, ml)
+		}
+		return nil
+	})
+	return ret, err
+}
+
+func (r *mutationResolver) ReviewMovieLink(ctx context.Context, id string, approve bool) (bool, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return false, err
+	}
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return false, err
+	}
+	if err := manager.ReviewGroupLink(ctx, n, approve); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *mutationResolver) UndoMovieLink(ctx context.Context, id string) (bool, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return false, err
+	}
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return false, err
+	}
+	if err := manager.UndoGroupLink(ctx, n); err != nil {
+		return false, err
+	}
+	return true, nil
 }

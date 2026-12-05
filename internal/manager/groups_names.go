@@ -281,14 +281,20 @@ func isRoot(dir string, roots []string) bool {
 // ---------------------------------------------------------------- the library's movies
 
 // groupIndex finds movies already in the library by name or alias, and
-// knows the studios' names.
+// knows the studios' names. Several movies can share a name (each studio's
+// "Wife Swap"), so a name gives every movie with it.
 type groupIndex struct {
-	byName  map[string]int
+	byName  map[string][]groupEntry
 	studios map[string]bool
 }
 
+type groupEntry struct {
+	ID     int
+	Studio string // normalised, "" when unknown
+}
+
 func loadGroupIndex(ctx context.Context) *groupIndex {
-	gi := &groupIndex{byName: map[string]int{}, studios: map[string]bool{}}
+	gi := &groupIndex{byName: map[string][]groupEntry{}, studios: map[string]bool{}}
 	r := GetInstance().Repository
 	_ = r.WithReadTxn(ctx, func(ctx context.Context) error {
 		if names, err := sqlite.StudioNames(ctx); err == nil {
@@ -303,9 +309,9 @@ func loadGroupIndex(ctx context.Context) *groupIndex {
 			return err
 		}
 		for _, g := range list {
-			gi.add(g.ID, g.Name)
+			gi.add(g.ID, g.Name, g.Studio)
 			for _, a := range strings.Split(g.Aliases, ",") {
-				gi.add(g.ID, a)
+				gi.add(g.ID, a, g.Studio)
 			}
 		}
 		return nil
@@ -313,17 +319,43 @@ func loadGroupIndex(ctx context.Context) *groupIndex {
 	return gi
 }
 
-func (gi *groupIndex) add(id int, name string) {
-	if k := normalName(name); k != "" {
-		if _, ok := gi.byName[k]; !ok {
-			gi.byName[k] = id
+func (gi *groupIndex) add(id int, name, studio string) {
+	k := normalName(name)
+	if k == "" {
+		return
+	}
+	for _, e := range gi.byName[k] {
+		if e.ID == id {
+			return
 		}
 	}
+	gi.byName[k] = append(gi.byName[k], groupEntry{ID: id, Studio: normalName(studio)})
 }
 
-func (gi *groupIndex) find(name string) (int, bool) {
-	id, ok := gi.byName[normalName(name)]
-	return id, ok
+// findAll returns every movie with this name or alias.
+func (gi *groupIndex) findAll(name string) []groupEntry {
+	return gi.byName[normalName(name)]
+}
+
+// match finds the movie a source names: one with the same name whose
+// studio agrees (or is unknown on either side). Two movies of the same
+// name from different studios are different movies.
+func (gi *groupIndex) match(name, studio string) (int, bool) {
+	st := normalName(studio)
+	var unknown []groupEntry
+	for _, e := range gi.findAll(name) {
+		if st != "" && e.Studio == st {
+			return e.ID, true
+		}
+		if st == "" || e.Studio == "" {
+			unknown = append(unknown, e)
+		}
+	}
+	// only when it is the one movie of that name it could be
+	if len(unknown) == 1 {
+		return unknown[0].ID, true
+	}
+	return 0, false
 }
 
 // ---------------------------------------------------------------- searching scrapers
@@ -396,11 +428,12 @@ func fillFromScraped(f *foundGroup, g *models.ScrapedGroup) {
 }
 
 // searchMovie looks a movie name up with the movie scrapers, and returns
-// the first result whose title is the same movie.
-func searchMovie(ctx context.Context, name string, scrapers []*scraper.Scraper) *foundGroup {
+// the first result whose title is the same movie, with its cast as listed
+// on the movie's page (to check that the scene really is in it).
+func searchMovie(ctx context.Context, name string, scrapers []*scraper.Scraper) (*foundGroup, []string) {
 	cache := GetInstance().ScraperCache
 	if cache == nil {
-		return nil
+		return nil, nil
 	}
 	for _, sc := range scrapers {
 		results, err := cache.ScrapeName(ctx, sc.ID, name, scraper.ScrapeContentTypeScene)
@@ -431,14 +464,53 @@ func searchMovie(ctx context.Context, name string, scrapers []*scraper.Scraper) 
 				if err != nil || c == nil {
 					continue
 				}
-				if f := scrapedGroupFrom(c, sc.Name+" search"); f != nil {
-					f.URLs = append(f.URLs, u)
-					return f
+				f := scrapedGroupFrom(c, sc.Name+" search")
+				if f == nil {
+					continue
 				}
+				f.URLs = append(f.URLs, u)
+				// the movie's page read as a scene lists its cast
+				var cast []string
+				if sc2, err := cache.ScrapeURL(ctx, u, scraper.ScrapeContentTypeScene); err == nil && sc2 != nil {
+					var ms *models.ScrapedScene
+					switch t := sc2.(type) {
+					case *models.ScrapedScene:
+						ms = t
+					case models.ScrapedScene:
+						ms = &t
+					}
+					if ms != nil {
+						for _, p := range ms.Performers {
+							if p != nil && p.Name != nil && *p.Name != "" {
+								cast = append(cast, *p.Name)
+							}
+						}
+						if f.Studio == "" && ms.Studio != nil {
+							f.Studio = ms.Studio.Name
+						}
+					}
+				}
+				return f, cast
 			}
 		}
 	}
-	return nil
+	return nil, nil
+}
+
+// sharedName returns a name in both lists (compared normalised), or "".
+func sharedName(a, b []string) string {
+	set := map[string]bool{}
+	for _, x := range a {
+		if k := normalName(x); k != "" {
+			set[k] = true
+		}
+	}
+	for _, y := range b {
+		if set[normalName(y)] {
+			return y
+		}
+	}
+	return ""
 }
 
 // fillGroupDetails reads a movie's own page when a scraper only gave its

@@ -108,7 +108,31 @@ extend type Scene {
   reels: [Reel!]!
 }
 
+"A movie Stasharr linked a scene to automatically, or suggests linking"
+type MovieLink {
+  id: ID!
+  scene: Scene
+  "The movie, when it is in the library (a suggestion may name one not added yet)"
+  group: Group
+  group_name: String!
+  scene_index: Int
+  "Where it came from: ThePornDB, a scraper, the title, file name or folder"
+  source: String!
+  "Why it was linked, or why it is only a suggestion"
+  reason: String!
+  "suggested, linked, approved or rejected"
+  status: String!
+  created_at: Time!
+}
+
+type MovieLinksResult {
+  count: Int!
+  links: [MovieLink!]!
+}
+
 extend type Query {
+  "Editor or admin. status: suggested, linked (automatic and approved ones) or rejected. Newest first."
+  movieLinks(status: String!, page: Int, per_page: Int): MovieLinksResult!
   "Newest first, or shuffled with a seed (any number; keep it for the next pages). start_id puts that reel first."
   findReels(page: Int, per_page: Int, seed: Int, start_id: ID): FindReelsResultType!
   libraryWatcherConfig: LibraryWatcherConfig!
@@ -125,6 +149,10 @@ extend type Mutation {
   libraryWatcherReidentify: ID!
   "Editor or admin. Looks up the movie of scenes that have none (again: also ones checked in the last week). Returns the job id."
   findSceneGroups(again: Boolean): ID!
+  "Editor or admin. Approves (links, adding the movie if needed) or rejects a suggestion."
+  reviewMovieLink(id: ID!, approve: Boolean!): Boolean!
+  "Editor or admin. Takes the scene out of a movie Stasharr linked it to; it is never linked again."
+  undoMovieLink(id: ID!): Boolean!
   "Admin only"
   configureLibraryWatcher(input: LibraryWatcherConfigInput!): LibraryWatcherConfig!
 }
