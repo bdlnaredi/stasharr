@@ -2,6 +2,7 @@ import React from "react";
 
 // A settings row in the same layout as the upstream settings pages.
 export const SettingRow: React.FC<{
+  children?: React.ReactNode;
   heading: React.ReactNode;
   sub?: React.ReactNode;
 }> = ({ heading, sub, children }) => (

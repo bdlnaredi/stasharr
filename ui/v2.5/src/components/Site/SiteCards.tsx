@@ -300,7 +300,7 @@ export const SceneTile: React.FC<{
 };
 
 // A link to a model page that leans towards the pointer in Showcase.
-const ModelLink: React.FC<{ id: string }> = ({ id, children }) => {
+const ModelLink: React.FC<{ id: string; children?: React.ReactNode }> = ({ id, children }) => {
   const { layout } = useSite();
   const tilt = useTilt(layout.id === "showcase");
   return (
@@ -396,6 +396,7 @@ export const CategoryTile: React.FC<{
 
 // A titled block on a page.
 export const Section: React.FC<{
+  children?: React.ReactNode;
   title: React.ReactNode;
   link?: string;
   linkText?: string;
@@ -451,7 +452,7 @@ export const SceneGrid: React.FC<{ scenes: SiteScene[]; large?: boolean; offset?
 };
 
 // A row that scrolls sideways, with arrow buttons on wide screens.
-export const Rail: React.FC<{ className?: string }> = ({ className, children }) => {
+export const Rail: React.FC<{ className?: string; children?: React.ReactNode }> = ({ className, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   function scroll(dir: number) {
     const el = ref.current;

@@ -21,7 +21,7 @@ interface IMiniContext {
 
 const MiniContext = createContext<IMiniContext>({ mini: null, open: () => {}, close: () => {} });
 
-export const MiniPlayerProvider: React.FC = ({ children }) => {
+export const MiniPlayerProvider: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const [mini, setMini] = useState<IMini | null>(null);
   return (
     <MiniContext.Provider value={{ mini, open: setMini, close: () => setMini(null) }}>

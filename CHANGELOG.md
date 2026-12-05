@@ -7,6 +7,15 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Stash 0.32
+- Stasharr now has everything in Stash v0.32.0 (see "Stash v0.32.0" in
+  the changelog list), including:
+  - React 18 for the web interface
+  - sorting scenes and images by file size uses all their files
+  - the "From File" image button working in Firefox
+  - queues skipping scenes that have no file
+  - updated translations
+
 ### App lock (Android)
 - Under You → **App lock**: the app asks for your fingerprint (or face) or
   a 4–8 digit PIN when it opens, and again after it was away for the time
