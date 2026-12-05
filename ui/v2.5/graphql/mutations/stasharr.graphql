@@ -279,3 +279,11 @@ mutation TierRequestDecide($id: ID!, $approve: Boolean!) {
 mutation ConfigureHealth($min_free_gb: Int!) {
   configureHealth(min_free_gb: $min_free_gb)
 }
+
+mutation ReviewMovieLink($id: ID!, $approve: Boolean!) {
+  reviewMovieLink(id: $id, approve: $approve)
+}
+
+mutation UndoMovieLink($id: ID!) {
+  undoMovieLink(id: $id)
+}

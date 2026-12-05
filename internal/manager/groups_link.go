@@ -1,18 +1,12 @@
 package manager
 
-// Stasharr: link scenes to the movie (group) they are part of.
+// Stasharr: link scenes to the movies (groups) they are part of.
 //
-// Identify does not set groups, so after it runs, and every day after that
-// for scenes still without one, Stasharr looks for the movie:
-//
-//  1. ThePornDB: the scene's details, found by its ThePornDB ID, when they
-//     name a movie.
-//  2. Scrapers: any scraper that reads one of the scene's URLs and returns
-//     the movie (for example data18, Adult Empire or a studio's scraper).
-//
-// The movie is linked when it is already in the library (by name), or
-// added with its details and cover. Scenes without a match are checked
-// again a week later, as new movies are added to the sources all the time.
+// Identify does not set groups, so after it runs, and later for scenes still
+// due a look, Stasharr asks ThePornDB, the scrapers of the scene's own pages
+// and (from the scene's title, file and folder names) the movies you have
+// and the movie scrapers. Firm evidence links on its own; anything less is a
+// suggestion to review. See "linking" below.
 
 import (
 	"context"
@@ -21,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -32,9 +27,6 @@ import (
 	"github.com/stashapp/stash/pkg/sqlite"
 	"github.com/stashapp/stash/pkg/utils"
 )
-
-// how long to wait before looking again for a scene's movie
-const groupRecheckAfter = 7 * 24 * time.Hour
 
 // a backfill run looks at this many scenes at most
 const groupBatchSize = 500
@@ -52,8 +44,6 @@ type foundGroup struct {
 	SceneIndex *int
 	Source     string
 }
-
-func (g foundGroup) key() string { return strings.ToLower(strings.TrimSpace(g.Name)) }
 
 // ---------------------------------------------------------------- ThePornDB
 
@@ -226,16 +216,44 @@ func scraperGroups(ctx context.Context, urls []string) []foundGroup {
 }
 
 // ---------------------------------------------------------------- linking
+//
+// A scene need not be part of any movie, a movie's listing need not show
+// all its scenes, and a scene can be in several movies (compilations). So:
+//
+//   - Every source is asked, and every movie found is kept.
+//   - Only firm evidence links on its own ("sure"): ThePornDB listing the
+//     scene in the movie, the scraper of the scene's own page naming it, or
+//     a name in the title or file that matches a movie sharing the scene's
+//     studio or a performer.
+//   - Anything less is a suggestion, linked only when approved, and a movie
+//     is never added from a name alone.
+//   - Rejected suggestions and undone links are never made again.
 
-// findSceneGroups asks every source about one scene.
-func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers []*scraper.Scraper) ([]foundGroup, error) {
+// candidate is a movie the scene may be part of, and why.
+type candidate struct {
+	foundGroup
+	// an existing movie
+	GroupID *int
+	Sure    bool
+	Reason  string
+}
+
+func (c candidate) nameKey() string { return normalName(c.Name) }
+
+// sceneFacts are what the sources are checked against.
+type sceneFacts struct {
+	sceneInfo
+	PerformerIDs []int
+	URLs         []string
+	TPDBID       string
+}
+
+func loadSceneFacts(ctx context.Context, sceneID int, gi *groupIndex) (*sceneFacts, error) {
 	mgr := GetInstance()
 	r := mgr.Repository
-	var urls []string
-	var tpdbID string
-	info := sceneInfo{Studios: gi.studios}
+	f := &sceneFacts{sceneInfo: sceneInfo{Studios: gi.studios}}
 	for _, p := range mgr.Config.GetStashPaths() {
-		info.Roots = append(info.Roots, p.Path)
+		f.Roots = append(f.Roots, p.Path)
 	}
 	box := tpdbBox(mgr.Config.GetStashBoxes())
 	err := r.WithReadTxn(ctx, func(ctx context.Context) error {
@@ -249,114 +267,202 @@ func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers
 		if err := s.LoadStashIDs(ctx, r.Scene); err != nil {
 			return err
 		}
-		urls = s.URLs.List()
-		info.Title = s.Title
-		info.Path = s.Path
+		f.URLs = s.URLs.List()
+		f.Title = s.Title
+		f.Path = s.Path
 		if s.StudioID != nil {
 			if st, err := r.Studio.Find(ctx, *s.StudioID); err == nil && st != nil {
-				info.Studio = st.Name
+				f.Studio = st.Name
 			}
 		}
 		if err := s.LoadPerformerIDs(ctx, r.Scene); err == nil {
-			if ps, err := r.Performer.FindMany(ctx, s.PerformerIDs.List()); err == nil {
+			f.PerformerIDs = s.PerformerIDs.List()
+			if ps, err := r.Performer.FindMany(ctx, f.PerformerIDs); err == nil {
 				for _, p := range ps {
 					if p != nil {
-						info.Performers = append(info.Performers, p.Name)
+						f.Performers = append(f.Performers, p.Name)
 					}
 				}
 			}
 		}
 		if n, err := sqlite.FolderSceneCount(ctx, sceneID); err == nil {
-			info.FolderCount = n
+			f.FolderCount = n
 		}
 		if box != nil {
 			for _, id := range s.StashIDs.List() {
 				if strings.EqualFold(strings.TrimRight(id.Endpoint, "/"), strings.TrimRight(box.Endpoint, "/")) {
-					tpdbID = id.StashID
+					f.TPDBID = id.StashID
 				}
 			}
 		}
 		return nil
 	})
+	return f, err
+}
+
+func urlHost(u string) string {
+	if p, err := url.Parse(u); err == nil && p.Host != "" {
+		return strings.TrimPrefix(p.Host, "www.")
+	}
+	return "the scene's page"
+}
+
+// findSceneGroups asks every source about one scene.
+func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers []*scraper.Scraper) ([]candidate, error) {
+	mgr := GetInstance()
+	f, err := loadSceneFacts(ctx, sceneID, gi)
 	if err != nil {
 		return nil, err
 	}
+	var found []candidate
 
-	var found []foundGroup
-	if box != nil && tpdbID != "" {
-		g, err := tpdbGroups(ctx, box, tpdbID)
+	// ThePornDB lists the scene in the movie
+	if box := tpdbBox(mgr.Config.GetStashBoxes()); box != nil && f.TPDBID != "" {
+		gs, err := tpdbGroups(ctx, box, f.TPDBID)
 		if err != nil {
 			logger.Debugf("[groups] ThePornDB, scene %d: %v", sceneID, err)
 		}
-		found = append(found, g...)
+		for _, g := range gs {
+			found = append(found, candidate{foundGroup: g, Sure: true, Reason: "ThePornDB lists this scene in the movie."})
+		}
 	}
-	if len(found) == 0 && len(urls) > 0 {
-		found = append(found, scraperGroups(ctx, urls)...)
+
+	// the scrapers of each of the scene's own pages
+	for _, u := range f.URLs {
+		for _, g := range scraperGroups(ctx, []string{u}) {
+			found = append(found, candidate{foundGroup: g, Sure: true, Reason: "The scene's page on " + urlHost(u) + " names the movie."})
+		}
 	}
-	// a movie the scrapers only named: read its own page for the details
 	for i := range found {
 		if found[i].StoredID == nil {
-			if _, ok := gi.find(found[i].Name); !ok {
-				fillGroupDetails(ctx, &found[i])
+			if _, ok := gi.match(found[i].Name, found[i].Studio); !ok {
+				fillGroupDetails(ctx, &found[i].foundGroup)
 			}
 		}
 	}
 
-	// the title, file name and folder
-	if len(found) == 0 && mgr.Config.GetGroupsFromNames() {
-		for _, h := range nameHints(info) {
-			// a movie already in the library
-			if id, ok := gi.find(h.Name); ok {
-				sid := strconv.Itoa(id)
-				found = append(found, foundGroup{StoredID: &sid, Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From})
-				break
+	// names in the title, file name and folder
+	if mgr.Config.GetGroupsFromNames() {
+		have := map[string]bool{}
+		for _, c := range found {
+			have[c.nameKey()] = true
+		}
+		for _, h := range nameHints(f.sceneInfo) {
+			if have[normalName(h.Name)] {
+				continue
 			}
-			// a movie the scrapers know
-			if f := searchMovie(ctx, h.Name, searchers); f != nil {
-				if f.SceneIndex == nil {
-					f.SceneIndex = h.SceneIndex
-				}
-				found = append(found, *f)
-				break
+			if c := fromLibrary(ctx, h, f, gi); c != nil {
+				found = append(found, *c)
+				have[c.nameKey()] = true
+				continue
 			}
-			// only the name: from a scene number or a folder of scenes
+			if c := fromSearch(ctx, h, f, searchers); c != nil {
+				found = append(found, *c)
+				have[c.nameKey()] = true
+				continue
+			}
+			// a name alone is only ever a suggestion
 			if h.Strong {
-				found = append(found, foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From})
-				break
+				found = append(found, candidate{
+					foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From},
+					Reason:     "Only the " + h.From + " names it; no movie scraper or movie of yours confirms it.",
+				})
+				have[normalName(h.Name)] = true
 			}
 		}
 	}
 
-	// the same movie from two sources counts once
-	seen := map[string]bool{}
-	var ret []foundGroup
-	for _, g := range found {
-		if g.key() == "" || seen[g.key()] {
+	// the same movie from two sources counts once, the surer one kept
+	byKey := map[string]int{}
+	var ret []candidate
+	for _, c := range found {
+		k := c.nameKey()
+		if k == "" {
 			continue
 		}
-		seen[g.key()] = true
-		ret = append(ret, g)
+		if i, ok := byKey[k]; ok {
+			if c.Sure && !ret[i].Sure {
+				ret[i] = c
+			}
+			continue
+		}
+		byKey[k] = len(ret)
+		ret = append(ret, c)
 	}
 	return ret, nil
 }
 
-// groupIDFor finds the movie in the library, or adds it.
+// fromLibrary matches a name to a movie already in the library. It is sure
+// only when that movie has the scene's studio or one of its performers.
+func fromLibrary(ctx context.Context, h nameHint, f *sceneFacts, gi *groupIndex) *candidate {
+	entries := gi.findAll(h.Name)
+	if len(entries) == 0 {
+		return nil
+	}
+	r := GetInstance().Repository
+	studio := normalName(f.Studio)
+	for _, e := range entries {
+		id := e.ID
+		if studio != "" && e.Studio == studio {
+			return &candidate{foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From}, GroupID: &id, Sure: true,
+				Reason: "The " + h.From + " names a movie you have from the same studio (" + f.Studio + ")."}
+		}
+		shares := false
+		_ = r.WithReadTxn(ctx, func(ctx context.Context) error {
+			var err error
+			shares, err = sqlite.GroupSharesPerformer(ctx, id, f.PerformerIDs)
+			return err
+		})
+		if shares {
+			return &candidate{foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From}, GroupID: &id, Sure: true,
+				Reason: "The " + h.From + " names a movie you have with a performer of this scene."}
+		}
+	}
+	id := entries[0].ID
+	why := "The " + h.From + " names a movie you have, but it shares no studio or performer with this scene."
+	if len(entries) > 1 {
+		why = "The " + h.From + " names " + strconv.Itoa(len(entries)) + " movies you have; none shares a studio or performer with this scene."
+	}
+	return &candidate{foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From}, GroupID: &id, Reason: why}
+}
+
+// fromSearch looks a name up with the movie scrapers. It is sure only when
+// the movie's cast includes a performer of the scene, or the studio is the
+// same and the scene number was given.
+func fromSearch(ctx context.Context, h nameHint, f *sceneFacts, searchers []*scraper.Scraper) *candidate {
+	if len(searchers) == 0 {
+		return nil
+	}
+	g, cast := searchMovie(ctx, h.Name, searchers)
+	if g == nil {
+		return nil
+	}
+	if g.SceneIndex == nil {
+		g.SceneIndex = h.SceneIndex
+	}
+	c := &candidate{foundGroup: *g}
+	if p := sharedName(f.Performers, cast); p != "" {
+		c.Sure = true
+		c.Reason = g.Source + " found the movie named in the " + h.From + ", and " + p + " is in it."
+	} else if f.Studio != "" && g.Studio != "" && normalName(f.Studio) == normalName(g.Studio) && h.SceneIndex != nil {
+		c.Sure = true
+		c.Reason = g.Source + " found the movie named in the " + h.From + ", from the same studio (" + f.Studio + ")."
+	} else {
+		c.Reason = g.Source + " found a movie with the name in the " + h.From + ", but its cast and studio do not confirm this scene is in it."
+	}
+	return c
+}
+
+// groupIDFor finds the movie in the library, or adds it. Two movies of the
+// same name from different studios are kept apart.
 func groupIDFor(ctx context.Context, r models.Repository, gi *groupIndex, g foundGroup) (int, bool, error) {
 	if g.StoredID != nil {
 		if id, err := strconv.Atoi(*g.StoredID); err == nil {
 			return id, false, nil
 		}
 	}
-	// by name or alias, ignoring case, punctuation and "Vol."/"Volume"
-	if id, ok := gi.find(g.Name); ok {
+	if id, ok := gi.match(g.Name, g.Studio); ok {
 		return id, false, nil
-	}
-	existing, err := r.Group.FindByName(ctx, g.Name, true)
-	if err != nil {
-		return 0, false, err
-	}
-	if existing != nil {
-		return existing.ID, false, nil
 	}
 
 	n := models.NewGroup()
@@ -379,16 +485,42 @@ func groupIDFor(ctx context.Context, r models.Repository, gi *groupIndex, g foun
 	if err := r.Group.Create(ctx, &n); err != nil {
 		return 0, false, err
 	}
-	gi.add(n.ID, n.Name)
+	gi.add(n.ID, n.Name, g.Studio)
 	return n.ID, true, nil
 }
 
-// LinkSceneGroups looks up the movie of each scene and links it. It
-// returns how many scenes were linked.
+type pendingCover struct {
+	id  int
+	img string
+}
+
+// addSceneToGroup links a scene to a movie (keeping its other movies).
+func addSceneToGroup(ctx context.Context, r models.Repository, sceneID, groupID int, index *int) error {
+	partial := models.NewScenePartial()
+	partial.GroupIDs = &models.UpdateGroupIDs{Groups: []models.GroupsScenes{{GroupID: groupID, SceneIndex: index}}, Mode: models.RelationshipUpdateModeAdd}
+	_, err := r.Scene.UpdatePartial(ctx, sceneID, partial)
+	return err
+}
+
+func fetchCovers(ctx context.Context, covers []pendingCover) {
+	r := GetInstance().Repository
+	for _, c := range covers {
+		img, err := utils.ProcessImageInput(ctx, c.img)
+		if err != nil || len(img) == 0 {
+			continue
+		}
+		_ = r.WithTxn(ctx, func(ctx context.Context) error {
+			return r.Group.UpdateFrontImage(ctx, c.id, img)
+		})
+	}
+}
+
+// LinkSceneGroups looks up the movies of each scene, links the sure ones
+// and suggests the rest. It returns how many scenes got a movie.
 func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress) int {
 	mgr := GetInstance()
 	r := mgr.Repository
-	linked := 0
+	linked, suggested := 0, 0
 	gi := loadGroupIndex(ctx)
 	searchers := movieSearchScrapers()
 	if progress != nil {
@@ -407,14 +539,9 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 			logger.Warnf("[groups] scene %d: %v", id, err)
 		}
 
-		var covers []struct {
-			id  int
-			img string
-		}
+		var covers []pendingCover
+		gotOne := false
 		err = r.WithTxn(ctx, func(ctx context.Context) error {
-			if len(found) == 0 {
-				return sqlite.MarkGroupCheck(ctx, id, false)
-			}
 			s, err := r.Scene.Find(ctx, id)
 			if err != nil || s == nil {
 				return err
@@ -426,83 +553,191 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 			for _, g := range s.Groups.List() {
 				have[g.GroupID] = true
 			}
-			var add []models.GroupsScenes
-			for _, g := range found {
-				gid, created, err := groupIDFor(ctx, r, gi, g)
+			for _, c := range found {
+				status, err := sqlite.GroupLinkStatus(ctx, id, c.nameKey())
 				if err != nil {
 					return err
 				}
-				if created && g.FrontImage != "" {
-					covers = append(covers, struct {
-						id  int
-						img string
-					}{gid, g.FrontImage})
+				// rejected or undone: never again; linked or approved: done
+				if status == sqlite.GroupLinkRejected || status == sqlite.GroupLinkLinked || status == sqlite.GroupLinkApproved {
+					continue
+				}
+				if !c.Sure {
+					if status == sqlite.GroupLinkSuggested {
+						continue
+					}
+					data, _ := json.Marshal(c.foundGroup)
+					ds := string(data)
+					if err := sqlite.AddGroupLink(ctx, sqlite.SceneGroupLink{
+						SceneID: id, GroupID: c.GroupID, GroupName: c.Name, NameKey: c.nameKey(), SceneIndex: c.SceneIndex,
+						Source: c.Source, Reason: c.Reason, Status: sqlite.GroupLinkSuggested, Data: &ds,
+					}); err != nil {
+						return err
+					}
+					suggested++
+					continue
+				}
+				gid := 0
+				created := false
+				if c.GroupID != nil {
+					gid = *c.GroupID
+				} else if gid, created, err = groupIDFor(ctx, r, gi, c.foundGroup); err != nil {
+					return err
+				}
+				if created && c.FrontImage != "" {
+					covers = append(covers, pendingCover{gid, c.FrontImage})
 				}
 				if !have[gid] {
 					have[gid] = true
-					add = append(add, models.GroupsScenes{GroupID: gid, SceneIndex: g.SceneIndex})
-					logger.Infof("[groups] scene %d is part of %q (%s)", id, g.Name, g.Source)
+					if err := addSceneToGroup(ctx, r, id, gid, c.SceneIndex); err != nil {
+						return err
+					}
+					logger.Infof("[groups] scene %d is part of %q: %s", id, c.Name, c.Reason)
 				}
-			}
-			if len(add) > 0 {
-				partial := models.NewScenePartial()
-				partial.GroupIDs = &models.UpdateGroupIDs{Groups: add, Mode: models.RelationshipUpdateModeAdd}
-				if _, err := r.Scene.UpdatePartial(ctx, id, partial); err != nil {
+				gotOne = true
+				g := gid
+				if status == sqlite.GroupLinkSuggested {
+					// a suggestion now confirmed by a surer source
+					if err := sqlite.ConfirmSuggestion(ctx, id, c.nameKey(), g, c.Reason, created); err != nil {
+						return err
+					}
+					continue
+				}
+				if err := sqlite.AddGroupLink(ctx, sqlite.SceneGroupLink{
+					SceneID: id, GroupID: &g, GroupName: c.Name, NameKey: c.nameKey(), SceneIndex: c.SceneIndex,
+					Source: c.Source, Reason: c.Reason, Status: sqlite.GroupLinkLinked, CreatedGroup: created,
+				}); err != nil {
 					return err
 				}
 			}
-			return sqlite.MarkGroupCheck(ctx, id, true)
+			return sqlite.MarkGroupCheck(ctx, id, gotOne || len(have) > 0)
 		})
 		if err != nil {
 			logger.Warnf("[groups] scene %d: %v", id, err)
-		} else if len(found) > 0 {
+		} else if gotOne {
 			linked++
 		}
-
-		// covers are fetched outside the transaction, as they can be slow
-		for _, c := range covers {
-			img, err := utils.ProcessImageInput(ctx, c.img)
-			if err != nil || len(img) == 0 {
-				continue
-			}
-			_ = r.WithTxn(ctx, func(ctx context.Context) error {
-				return r.Group.UpdateFrontImage(ctx, c.id, img)
-			})
-		}
+		fetchCovers(ctx, covers)
 		if progress != nil {
 			progress.Increment()
 		}
 	}
+	if suggested > 0 {
+		logger.Infof("[groups] %d movie suggestion(s) to review under Settings > Auto-import", suggested)
+	}
 	return linked
 }
 
-// StartGroupBackfill looks up the movie of scenes that have none: never
-// checked ones, and ones last checked over a week ago (or all of them when
-// again is true). It returns the job ID.
+// StartGroupBackfill looks up the movies of scenes that are due: never
+// checked scenes, scenes not found whose next try is due (all of them
+// when again is true), and linked scenes due their twice-yearly look for
+// further movies. It returns the job ID.
 func (s *Manager) StartGroupBackfill(ctx context.Context, again bool) int {
 	return s.JobManager.Add(ctx, "Finding the movies scenes are part of", job.MakeJobExec(func(ctx context.Context, progress *job.Progress) error {
-		before := time.Now().Add(-groupRecheckAfter)
-		if again {
-			before = time.Now()
-		}
 		var ids []int
 		err := s.Repository.WithReadTxn(ctx, func(ctx context.Context) error {
 			var err error
-			ids, err = sqlite.ScenesNeedingGroups(ctx, before, groupBatchSize)
+			ids, err = sqlite.ScenesNeedingGroups(ctx, again, groupBatchSize)
 			return err
 		})
 		if err != nil {
 			return err
 		}
 		if len(ids) == 0 {
-			logger.Info("[groups] every matched scene already has its movie, or was checked recently")
+			logger.Info("[groups] no scenes are due a movie look-up")
 			return nil
 		}
 		if tpdbBox(s.Config.GetStashBoxes()) == nil && s.ScraperCache == nil {
 			return errors.New("add ThePornDB (with its API key) under Settings > Metadata Providers, or scrapers, to find movies")
 		}
 		n := LinkSceneGroups(ctx, ids, progress)
-		logger.Infof("[groups] linked %d of %d scene(s) to their movie", n, len(ids))
+		logger.Infof("[groups] %d of %d scene(s) got a movie", n, len(ids))
 		return nil
 	}))
+}
+
+// ---------------------------------------------------------------- review
+
+// ReviewGroupLink approves or rejects a suggestion. Approving adds the
+// movie when it is not in the library yet.
+func ReviewGroupLink(ctx context.Context, linkID int, approve bool) error {
+	r := GetInstance().Repository
+	var covers []pendingCover
+	err := r.WithTxn(ctx, func(ctx context.Context) error {
+		l, err := sqlite.GroupLink(ctx, linkID)
+		if err != nil {
+			return err
+		}
+		if l == nil || l.Status != sqlite.GroupLinkSuggested {
+			return errors.New("this suggestion is no longer waiting for review")
+		}
+		if !approve {
+			return sqlite.SetGroupLinkStatus(ctx, linkID, sqlite.GroupLinkRejected, nil)
+		}
+		gid := 0
+		created := false
+		if l.GroupID != nil {
+			gid = *l.GroupID
+		} else {
+			var g foundGroup
+			if l.Data != nil {
+				_ = json.Unmarshal([]byte(*l.Data), &g)
+			}
+			if g.Name == "" {
+				g.Name = l.GroupName
+			}
+			gi := loadGroupIndex(ctx)
+			if gid, created, err = groupIDFor(ctx, r, gi, g); err != nil {
+				return err
+			}
+			if created && g.FrontImage != "" {
+				covers = append(covers, pendingCover{gid, g.FrontImage})
+			}
+		}
+		if err := addSceneToGroup(ctx, r, l.SceneID, gid, l.SceneIndex); err != nil {
+			return err
+		}
+		if err := sqlite.SetGroupLinkStatus(ctx, linkID, sqlite.GroupLinkApproved, &gid); err != nil {
+			return err
+		}
+		if created {
+			if err := sqlite.SetGroupLinkCreated(ctx, linkID); err != nil {
+				return err
+			}
+		}
+		return sqlite.MarkGroupCheck(ctx, l.SceneID, true)
+	})
+	if err == nil {
+		fetchCovers(ctx, covers)
+	}
+	return err
+}
+
+// UndoGroupLink takes a scene out of a movie Stasharr linked it to, and
+// never links them again. A movie Stasharr added that is left with no
+// scenes is deleted.
+func UndoGroupLink(ctx context.Context, linkID int) error {
+	r := GetInstance().Repository
+	return r.WithTxn(ctx, func(ctx context.Context) error {
+		l, err := sqlite.GroupLink(ctx, linkID)
+		if err != nil {
+			return err
+		}
+		if l == nil || (l.Status != sqlite.GroupLinkLinked && l.Status != sqlite.GroupLinkApproved) {
+			return errors.New("this link was already undone")
+		}
+		if l.GroupID != nil {
+			if err := sqlite.RemoveSceneFromGroup(ctx, l.SceneID, *l.GroupID); err != nil {
+				return err
+			}
+			if l.CreatedGroup {
+				if n, err := sqlite.GroupSceneCount(ctx, *l.GroupID); err == nil && n == 0 {
+					if err := r.Group.Destroy(ctx, *l.GroupID); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return sqlite.SetGroupLinkStatus(ctx, linkID, sqlite.GroupLinkRejected, nil)
+	})
 }

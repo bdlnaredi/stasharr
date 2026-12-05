@@ -514,3 +514,37 @@ query CleanupSuggestions($kind: CleanupKind!, $months: Int, $limit: Int) {
     }
   }
 }
+
+query MovieLinks($status: String!, $page: Int, $per_page: Int) {
+  movieLinks(status: $status, page: $page, per_page: $per_page) {
+    count
+    links {
+      id
+      group_name
+      scene_index
+      source
+      reason
+      status
+      created_at
+      scene {
+        id
+        title
+        files {
+          path
+        }
+        paths {
+          screenshot
+        }
+        studio {
+          id
+          name
+        }
+      }
+      group {
+        id
+        name
+        front_image_path
+      }
+    }
+  }
+}

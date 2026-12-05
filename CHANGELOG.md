@@ -43,6 +43,26 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
   with what changed, so it can be brought into Stasharr.
 
 ### Movies
+- Fewer wrong movies. A scene need not be part of any movie, a movie's
+  listing need not show all its scenes, and a scene can be in several:
+  - Every source is asked and every movie found is linked, so a scene can
+    get several movies (compilations).
+  - Only firm evidence links on its own: ThePornDB listing the scene in
+    the movie, the scraper of the scene's own page naming it, or a name in
+    the title or file that matches a movie sharing the scene's studio or a
+    performer (checked against the movie's cast for scraper finds).
+  - Anything less is a **suggestion** to approve or reject under Settings
+    → Auto-import → Movie suggestions, with the reason. A movie is never
+    added from a name alone.
+  - Automatic links can be undone there; a movie Stasharr added that is
+    left with no scenes is deleted. Rejected and undone ones never come
+    back.
+  - Two movies with the same name from different studios are kept apart.
+  - Scenes where nothing was found are tried after a week, a month and
+    three months, then left alone (Find movies now tries them all again).
+    Linked scenes are looked at twice a year for further movies.
+  - Movies added from a name alone by the previous version are listed
+    under Linked automatically, to check and undo.
 - Finds many more movies:
   - Scenes without a ThePornDB ID or a link are looked up too.
   - The movie's name is read from the scene's title, file name or folder
