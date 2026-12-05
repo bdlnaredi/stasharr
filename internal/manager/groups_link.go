@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stashapp/stash/pkg/job"
@@ -43,6 +44,8 @@ type foundGroup struct {
 	FrontImage string // a URL or a data URL
 	SceneIndex *int
 	Source     string
+	// the movie's ThePornDB ID, when it came from ThePornDB
+	TPDBID string `json:",omitempty"`
 }
 
 // ---------------------------------------------------------------- ThePornDB
@@ -223,7 +226,8 @@ func tpdbMovieGroup(m map[string]interface{}) (foundGroup, bool) {
 	if u := str(m, "url"); u != "" {
 		g.URLs = append(g.URLs, u)
 	}
-	if id := str(m, "id", "_id", "uuid"); id != "" {
+	if id := str(m, "id", "uuid", "_id"); id != "" {
+		g.TPDBID = id
 		g.URLs = append(g.URLs, "https://theporndb.net/movies/"+id)
 	}
 	if site, ok := m["site"].(map[string]interface{}); ok {
@@ -235,6 +239,84 @@ func tpdbMovieGroup(m map[string]interface{}) (foundGroup, bool) {
 		}
 	}
 	return g, true
+}
+
+// tpdbListed is a scene ThePornDB lists in a movie.
+type tpdbListed struct {
+	IDs   []string // its ThePornDB IDs (the id, and the old number)
+	Index *int
+}
+
+// ThePornDB often lists a movie's scenes late or never, so a movie's
+// listing only ever adds evidence: a scene missing from it proves nothing.
+var (
+	tpdbMovieScenesMu    sync.Mutex
+	tpdbMovieScenesCache = map[string][]tpdbListed{}
+)
+
+// tpdbMovieScenes reads the scenes ThePornDB lists in a movie (often none).
+func tpdbMovieScenes(ctx context.Context, box *models.StashBox, movieID string) []tpdbListed {
+	tpdbMovieScenesMu.Lock()
+	if l, ok := tpdbMovieScenesCache[movieID]; ok {
+		tpdbMovieScenesMu.Unlock()
+		return l
+	}
+	tpdbMovieScenesMu.Unlock()
+
+	var ret []tpdbListed
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.theporndb.net/movies/"+url.PathEscape(movieID), nil)
+	if err == nil {
+		req.Header.Set("Authorization", "Bearer "+box.APIKey)
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", "Stasharr")
+		if res, err := tpdbClient.Do(req); err == nil {
+			body, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+			res.Body.Close()
+			var doc struct {
+				Data map[string]interface{} `json:"data"`
+			}
+			if res.StatusCode == http.StatusOK && json.Unmarshal(body, &doc) == nil && doc.Data != nil {
+				if list, ok := doc.Data["scenes"].([]interface{}); ok {
+					for _, x := range list {
+						m, ok := x.(map[string]interface{})
+						if !ok {
+							continue
+						}
+						var l tpdbListed
+						for _, k := range []string{"id", "uuid", "_id"} {
+							if v := str(m, k); v != "" {
+								l.IDs = append(l.IDs, v)
+							}
+						}
+						if n := str(m, "scene_index", "scene_number", "order", "position"); n != "" {
+							if i, err := strconv.Atoi(n); err == nil && i > 0 {
+								l.Index = &i
+							}
+						}
+						if len(l.IDs) > 0 {
+							ret = append(ret, l)
+						}
+					}
+				}
+			}
+		}
+	}
+	tpdbMovieScenesMu.Lock()
+	tpdbMovieScenesCache[movieID] = ret
+	tpdbMovieScenesMu.Unlock()
+	return ret
+}
+
+// listedIn finds a ThePornDB scene ID in a movie's listing.
+func listedIn(list []tpdbListed, sceneID string) (bool, *int) {
+	for _, l := range list {
+		for _, id := range l.IDs {
+			if strings.EqualFold(id, sceneID) {
+				return true, l.Index
+			}
+		}
+	}
+	return false, nil
 }
 
 // ---------------------------------------------------------------- scrapers
@@ -589,6 +671,17 @@ func fromTPDBSearch(ctx context.Context, box *models.StashBox, h nameHint, f *sc
 			g.SceneIndex = h.SceneIndex
 		}
 		c := candidate{foundGroup: g}
+		// the movie's page lists this very scene (when it lists any)
+		if f.TPDBID != "" && g.TPDBID != "" {
+			if ok, idx := listedIn(tpdbMovieScenes(ctx, box, g.TPDBID), f.TPDBID); ok {
+				if idx != nil {
+					c.SceneIndex = idx
+				}
+				c.Sure = true
+				c.Reason = "ThePornDB lists this scene in the movie named in the " + h.From + "."
+				return &c
+			}
+		}
 		if p := sharedName(f.Performers, m.cast); p != "" {
 			c.Sure = true
 			c.Reason = "ThePornDB has the movie named in the " + h.From + ", and " + p + " is in it."
@@ -738,6 +831,11 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 	linked, suggested := 0, 0
 	gi := loadGroupIndex(ctx)
 	searchers := movieSearchScrapers()
+	swept := map[int]bool{}
+	// ThePornDB listings read fresh each run
+	tpdbMovieScenesMu.Lock()
+	tpdbMovieScenesCache = map[string][]tpdbListed{}
+	tpdbMovieScenesMu.Unlock()
 	if progress != nil {
 		progress.SetTotal(len(sceneIDs))
 	}
@@ -755,6 +853,7 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 		}
 
 		var covers []pendingCover
+		var sweeps []tpdbSweep
 		gotOne := false
 		err = r.WithTxn(ctx, func(ctx context.Context) error {
 			s, err := r.Scene.Find(ctx, id)
@@ -802,6 +901,9 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 				if created && c.FrontImage != "" {
 					covers = append(covers, pendingCover{gid, c.FrontImage})
 				}
+				if c.TPDBID != "" {
+					sweeps = append(sweeps, tpdbSweep{GroupID: gid, Name: c.Name, TPDBID: c.TPDBID})
+				}
 				if !have[gid] {
 					have[gid] = true
 					if err := addSceneToGroup(ctx, r, id, gid, c.SceneIndex); err != nil {
@@ -833,6 +935,15 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 			linked++
 		}
 		fetchCovers(ctx, covers)
+		// the movie's other scenes ThePornDB lists
+		if box := tpdbBox(mgr.Config.GetStashBoxes()); box != nil {
+			for _, w := range sweeps {
+				if !swept[w.GroupID] {
+					swept[w.GroupID] = true
+					linked += sweepTPDBMovie(ctx, box, w)
+				}
+			}
+		}
 		if progress != nil {
 			progress.Increment()
 		}
@@ -860,6 +971,9 @@ func (s *Manager) StartGroupBackfill(ctx context.Context, again bool) int {
 		}
 		if len(ids) == 0 {
 			logger.Info("[groups] no scenes are due a movie look-up")
+			if m := sweepDueTPDBMovies(ctx); m > 0 {
+				logger.Infof("[groups] %d scene(s) linked from ThePornDB movie listings", m)
+			}
 			return nil
 		}
 		if tpdbBox(s.Config.GetStashBoxes()) == nil && s.ScraperCache == nil {
@@ -867,6 +981,9 @@ func (s *Manager) StartGroupBackfill(ctx context.Context, again bool) int {
 		}
 		n := LinkSceneGroups(ctx, ids, progress)
 		logger.Infof("[groups] %d of %d scene(s) got a movie", n, len(ids))
+		if m := sweepDueTPDBMovies(ctx); m > 0 {
+			logger.Infof("[groups] %d more scene(s) linked from ThePornDB movie listings", m)
+		}
 		return nil
 	}))
 }
@@ -955,4 +1072,124 @@ func UndoGroupLink(ctx context.Context, linkID int) error {
 		}
 		return sqlite.SetGroupLinkStatus(ctx, linkID, sqlite.GroupLinkRejected, nil)
 	})
+}
+
+// ---------------------------------------------------------------- ThePornDB movie listings
+
+// ThePornDB often adds a movie's scenes months after the movie, so each
+// ThePornDB movie in the library has its listing read again once a month.
+const tpdbSweepEvery = 30 * 24 * time.Hour
+
+const tpdbSweepBatch = 200
+
+type tpdbSweep struct {
+	GroupID int
+	Name    string
+	TPDBID  string
+}
+
+// sweepTPDBMovie links the library's scenes that ThePornDB lists in a
+// movie. It returns how many were linked.
+func sweepTPDBMovie(ctx context.Context, box *models.StashBox, w tpdbSweep) int {
+	r := GetInstance().Repository
+	listed := tpdbMovieScenes(ctx, box, w.TPDBID)
+	n := 0
+	err := r.WithTxn(ctx, func(ctx context.Context) error {
+		defer func() { _ = sqlite.MarkTPDBSweep(ctx, w.GroupID) }()
+		if len(listed) == 0 {
+			return nil
+		}
+		var ids []string
+		for _, l := range listed {
+			ids = append(ids, l.IDs...)
+		}
+		local, err := sqlite.ScenesByStashIDs(ctx, box.Endpoint, ids)
+		if err != nil {
+			return err
+		}
+		key := normalName(w.Name)
+		for _, l := range listed {
+			sceneID := 0
+			for _, id := range l.IDs {
+				if sid, ok := local[strings.ToLower(id)]; ok {
+					sceneID = sid
+					break
+				}
+			}
+			if sceneID == 0 {
+				continue
+			}
+			in, err := sqlite.SceneInGroup(ctx, sceneID, w.GroupID)
+			if err != nil {
+				return err
+			}
+			if in {
+				continue
+			}
+			status, err := sqlite.GroupLinkStatus(ctx, sceneID, key)
+			if err != nil {
+				return err
+			}
+			// rejected or undone, or taken out of the movie by hand
+			if status == sqlite.GroupLinkRejected || status == sqlite.GroupLinkLinked || status == sqlite.GroupLinkApproved {
+				continue
+			}
+			if err := addSceneToGroup(ctx, r, sceneID, w.GroupID, l.Index); err != nil {
+				return err
+			}
+			reason := "ThePornDB lists this scene in the movie."
+			gid := w.GroupID
+			if status == sqlite.GroupLinkSuggested {
+				if err := sqlite.ConfirmSuggestion(ctx, sceneID, key, gid, reason, false); err != nil {
+					return err
+				}
+			} else if err := sqlite.AddGroupLink(ctx, sqlite.SceneGroupLink{
+				SceneID: sceneID, GroupID: &gid, GroupName: w.Name, NameKey: key, SceneIndex: l.Index,
+				Source: "ThePornDB", Reason: reason, Status: sqlite.GroupLinkLinked,
+			}); err != nil {
+				return err
+			}
+			if err := sqlite.MarkGroupCheck(ctx, sceneID, true); err != nil {
+				return err
+			}
+			logger.Infof("[groups] scene %d is part of %q: %s", sceneID, w.Name, reason)
+			n++
+		}
+		return nil
+	})
+	if err != nil {
+		logger.Warnf("[groups] ThePornDB listing of %q: %v", w.Name, err)
+	}
+	return n
+}
+
+// sweepDueTPDBMovies reads the listings of the ThePornDB movies due a look.
+func sweepDueTPDBMovies(ctx context.Context) int {
+	mgr := GetInstance()
+	box := tpdbBox(mgr.Config.GetStashBoxes())
+	if box == nil {
+		return 0
+	}
+	var due []sqlite.TPDBMovie
+	_ = mgr.Repository.WithReadTxn(ctx, func(ctx context.Context) error {
+		var err error
+		due, err = sqlite.GroupsDueTPDBSweep(ctx, time.Now().Add(-tpdbSweepEvery), tpdbSweepBatch)
+		return err
+	})
+	n := 0
+	for i, g := range due {
+		if job.IsCancelled(ctx) {
+			break
+		}
+		if i > 0 {
+			time.Sleep(time.Second)
+		}
+		id := strings.TrimPrefix(g.URL, "https://theporndb.net/movies/")
+		id = strings.SplitN(strings.SplitN(id, "?", 2)[0], "/", 2)[0]
+		if id == "" {
+			continue
+		}
+		n += sweepTPDBMovie(ctx, box, tpdbSweep{GroupID: g.GroupID, Name: g.Name, TPDBID: id})
+	}
+	return n
 }

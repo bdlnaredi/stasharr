@@ -9,16 +9,18 @@ import (
 )
 
 // Many scenes are not part of any movie, so a scene where nothing was found
-// is looked up less and less often, then no more: after a week, a month and
-// three months. Scenes with a movie are looked up again twice a year, for
-// further movies (compilations) they turned up in.
+// is looked up less and less often: after a week, a month and three months,
+// then twice a year (ThePornDB often adds a scene's movie months later).
+// Scenes with a movie are looked up again twice a year, for further movies
+// (compilations) they turned up in.
 var groupRetryAfter = []time.Duration{7 * 24 * time.Hour, 30 * 24 * time.Hour, 90 * 24 * time.Hour}
 
 const groupFoundRecheck = 180 * 24 * time.Hour
 
 // ScenesNeedingGroups lists the scenes due a look-up, newest first:
 // never checked scenes without a movie, scenes not found whose next try is
-// due (all of them when again is true), and scenes linked by Stasharr whose
+// due (all of them when again is true; the rest oldest first), and scenes
+// linked by Stasharr whose
 // twice-yearly look again is due. Scenes given a movie by hand and never
 // looked up are left alone.
 func ScenesNeedingGroups(ctx context.Context, again bool, limit int) ([]int, error) {
@@ -28,12 +30,12 @@ func ScenesNeedingGroups(ctx context.Context, again bool, limit int) ([]int, err
 SELECT s.id FROM scenes s
 LEFT JOIN scene_group_checks c ON c.scene_id = s.id
 WHERE (c.scene_id IS NULL AND NOT EXISTS (SELECT 1 FROM groups_scenes gs WHERE gs.scene_id = s.id))
-   OR (c.found = 0 AND (? OR (c.attempts <= 1 AND c.checked_at < ?) OR (c.attempts = 2 AND c.checked_at < ?) OR (c.attempts = 3 AND c.checked_at < ?)))
+   OR (c.found = 0 AND (? OR (c.attempts <= 1 AND c.checked_at < ?) OR (c.attempts = 2 AND c.checked_at < ?) OR (c.attempts = 3 AND c.checked_at < ?) OR (c.attempts >= 4 AND c.checked_at < ?)))
    OR (c.found = 1 AND c.checked_at < ?)
-ORDER BY c.scene_id IS NOT NULL, s.created_at DESC
+ORDER BY c.scene_id IS NOT NULL, c.checked_at, s.created_at DESC
 LIMIT ?`, again,
 		Timestamp{now.Add(-groupRetryAfter[0])}, Timestamp{now.Add(-groupRetryAfter[1])}, Timestamp{now.Add(-groupRetryAfter[2])},
-		Timestamp{now.Add(-groupFoundRecheck)}, limit)
+		Timestamp{now.Add(-groupFoundRecheck)}, Timestamp{now.Add(-groupFoundRecheck)}, limit)
 	return ids, err
 }
 
@@ -206,4 +208,65 @@ func ConfirmSuggestion(ctx context.Context, sceneID int, nameKey string, groupID
 	_, err := dbWrapper.Exec(ctx, `UPDATE scene_group_links SET status = ?, group_id = ?, reason = ?, created_group = ?
 WHERE scene_id = ? AND name_key = ? AND status = ?`, GroupLinkLinked, groupID, reason, created, sceneID, nameKey, GroupLinkSuggested)
 	return err
+}
+
+// ---------------------------------------------------------------- ThePornDB movie listings
+
+// TPDBMovie is a movie with its ThePornDB link.
+type TPDBMovie struct {
+	GroupID int    `db:"group_id"`
+	Name    string `db:"name"`
+	URL     string `db:"url"`
+}
+
+// GroupsDueTPDBSweep lists movies from ThePornDB whose scene listing was
+// never read, or last read before `before`.
+func GroupsDueTPDBSweep(ctx context.Context, before time.Time, limit int) ([]TPDBMovie, error) {
+	var ret []TPDBMovie
+	err := dbWrapper.Select(ctx, &ret, `
+SELECT u.group_id, g.name, u.url FROM group_urls u
+JOIN groups g ON g.id = u.group_id
+LEFT JOIN group_tpdb_sweeps w ON w.group_id = u.group_id
+WHERE u.url LIKE 'https://theporndb.net/movies/%' AND (w.group_id IS NULL OR w.swept_at < ?)
+GROUP BY u.group_id
+ORDER BY w.swept_at IS NOT NULL, w.swept_at
+LIMIT ?`, Timestamp{before}, limit)
+	return ret, err
+}
+
+// MarkTPDBSweep remembers that a movie's listing was read.
+func MarkTPDBSweep(ctx context.Context, groupID int) error {
+	_, err := dbWrapper.Exec(ctx, `INSERT INTO group_tpdb_sweeps (group_id, swept_at) VALUES (?, ?)
+ON CONFLICT(group_id) DO UPDATE SET swept_at = excluded.swept_at`, groupID, Timestamp{time.Now()})
+	return err
+}
+
+// ScenesByStashIDs finds library scenes by their IDs on a stash-box.
+func ScenesByStashIDs(ctx context.Context, endpoint string, ids []string) (map[string]int, error) {
+	ret := map[string]int{}
+	if len(ids) == 0 {
+		return ret, nil
+	}
+	type row struct {
+		SceneID int    `db:"scene_id"`
+		StashID string `db:"stash_id"`
+	}
+	var rows []row
+	args := []interface{}{strings.TrimRight(strings.ToLower(endpoint), "/")}
+	for _, id := range ids {
+		args = append(args, strings.ToLower(id))
+	}
+	err := dbWrapper.Select(ctx, &rows, `SELECT scene_id, stash_id FROM scene_stash_ids
+WHERE rtrim(lower(endpoint), '/') = ? AND lower(stash_id) IN (?`+strings.Repeat(",?", len(ids)-1)+`)`, args...)
+	for _, r := range rows {
+		ret[strings.ToLower(r.StashID)] = r.SceneID
+	}
+	return ret, err
+}
+
+// SceneInGroup tells whether a scene is in a movie.
+func SceneInGroup(ctx context.Context, sceneID, groupID int) (bool, error) {
+	var ok bool
+	err := dbWrapper.Get(ctx, &ok, "SELECT EXISTS (SELECT 1 FROM groups_scenes WHERE scene_id = ? AND group_id = ?)", sceneID, groupID)
+	return ok, err
 }
