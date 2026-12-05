@@ -67,8 +67,14 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
     back.
   - Two movies with the same name from different studios are kept apart.
   - Scenes where nothing was found are tried after a week, a month and
-    three months, then left alone (Find movies now tries them all again).
-    Linked scenes are looked at twice a year for further movies.
+    three months, then twice a year, as ThePornDB often adds a scene's
+    movie months later (Find movies now tries them all again). Linked
+    scenes are looked at twice a year for further movies.
+  - ThePornDB often lists a movie without its scenes, or adds them late.
+    A missing listing proves nothing, so the cast and studio still
+    decide; but when a ThePornDB movie does list a scene of yours, that
+    scene is linked. Each ThePornDB movie in the library is re-read once
+    a month, and the scenes of yours it has since listed are linked.
   - Movies added from a name alone by the previous version are listed
     under Linked automatically, to check and undo.
 - Finds many more movies:
