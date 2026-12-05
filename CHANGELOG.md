@@ -45,8 +45,16 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 ### Movies
 - Fewer wrong movies. A scene need not be part of any movie, a movie's
   listing need not show all its scenes, and a scene can be in several:
-  - Every source is asked and every movie found is linked, so a scene can
-    get several movies (compilations).
+  - Sources are asked in this order, stopping at the first that is sure:
+    1. ThePornDB: the scene's listing, then ThePornDB's movie search by
+       the name in the title or file (confirmed by the movie's cast or
+       studio)
+    2. the studio's own page of the scene
+    3. Adult DVD Empire: the scene's page there, then its movie search
+       (needs the AdultEmpire scraper)
+    4. then movies you have, other movie scrapers and names alone
+  - Every movie that source names is linked, so a scene can get several
+    movies (compilations).
   - Only firm evidence links on its own: ThePornDB listing the scene in
     the movie, the scraper of the scene's own page naming it, or a name in
     the title or file that matches a movie sharing the scene's studio or a

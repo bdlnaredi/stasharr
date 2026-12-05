@@ -246,7 +246,7 @@ export const AutoImportPanel: React.FC = () => {
 
         <Row
           heading="Link scenes to their movie"
-          sub="Identify does not set the movies a scene is part of. This asks ThePornDB and the scrapers of the scene's own pages, and links every movie they name (a scene can be in several). Many scenes are in no movie: those are tried again after a week, a month and three months, then left alone. Find movies now tries them all again."
+          sub="Identify does not set the movies a scene is part of. Stasharr asks, in this order, and stops at the first that is sure: ThePornDB (the scene's listing, then its movie search), the studio's own page of the scene, then Adult DVD Empire (install its AdultEmpire scraper). Every movie that source names is linked, as a scene can be in several. Many scenes are in no movie: those are tried again after a week, a month and three months, then left alone. Find movies now tries them all again."
         >
           <div className="d-flex align-items-center" style={{ gap: "0.75rem" }}>
             <Form.Switch

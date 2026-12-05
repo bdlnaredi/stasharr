@@ -126,35 +126,115 @@ func tpdbGroups(ctx context.Context, box *models.StashBox, sceneID string) ([]fo
 
 	var ret []foundGroup
 	for _, m := range items {
-		name := str(m, "title", "name")
-		if name == "" {
-			continue
+		if g, ok := tpdbMovieGroup(m); ok {
+			ret = append(ret, g)
 		}
-		g := foundGroup{
-			Name:       name,
-			Date:       str(m, "date", "release_date"),
-			Synopsis:   str(m, "description", "synopsis"),
-			Director:   str(m, "director"),
-			FrontImage: str(m, "poster", "image", "front_image", "background"),
-			Source:     "ThePornDB",
-		}
-		if u := str(m, "url"); u != "" {
-			g.URLs = append(g.URLs, u)
-		}
-		if id := str(m, "id", "_id", "uuid"); id != "" {
-			g.URLs = append(g.URLs, "https://theporndb.net/movies/"+id)
-		}
-		if site, ok := m["site"].(map[string]interface{}); ok {
-			g.Studio = str(site, "name")
-		}
-		if n := str(m, "scene_index", "scene_number", "order"); n != "" {
-			if i, err := strconv.Atoi(n); err == nil && i > 0 {
-				g.SceneIndex = &i
-			}
-		}
-		ret = append(ret, g)
 	}
 	return ret, nil
+}
+
+type tpdbMovie struct {
+	g    foundGroup
+	cast []string
+}
+
+// tpdbSearchMovies searches ThePornDB's movies by name.
+func tpdbSearchMovies(ctx context.Context, box *models.StashBox, name string) ([]tpdbMovie, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.theporndb.net/movies?parse="+url.QueryEscape(name)+"&per_page=10", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+box.APIKey)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Stasharr")
+	res, err := tpdbClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("ThePornDB answered %s", res.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, nil
+	}
+	var ret []tpdbMovie
+	for _, m := range doc.Data {
+		g, ok := tpdbMovieGroup(m)
+		if !ok {
+			continue
+		}
+		var cast []string
+		if list, ok := m["performers"].([]interface{}); ok {
+			for _, x := range list {
+				p, ok := x.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if n := str(p, "name"); n != "" {
+					cast = append(cast, n)
+				}
+				// the performer's main name, when listed under another
+				if parent, ok := p["parent"].(map[string]interface{}); ok {
+					if n := str(parent, "name"); n != "" {
+						cast = append(cast, n)
+					}
+				}
+			}
+		}
+		ret = append(ret, tpdbMovie{g: g, cast: cast})
+	}
+	return ret, nil
+}
+
+// tpdbMovieGroup reads one ThePornDB movie.
+func tpdbMovieGroup(m map[string]interface{}) (foundGroup, bool) {
+	name := str(m, "title", "name")
+	if name == "" {
+		return foundGroup{}, false
+	}
+	g := foundGroup{
+		Name:     name,
+		Date:     str(m, "date", "release_date"),
+		Synopsis: str(m, "description", "synopsis"),
+		Director: str(m, "director"),
+		Source:   "ThePornDB",
+	}
+	if posters, ok := m["posters"].(map[string]interface{}); ok {
+		g.FrontImage = str(posters, "large", "medium", "small")
+	}
+	if g.FrontImage == "" {
+		g.FrontImage = str(m, "poster", "image", "front_image", "background")
+	}
+	if g.Director == "" {
+		if ds, ok := m["directors"].([]interface{}); ok && len(ds) > 0 {
+			if d, ok := ds[0].(map[string]interface{}); ok {
+				g.Director = str(d, "name")
+			}
+		}
+	}
+	if u := str(m, "url"); u != "" {
+		g.URLs = append(g.URLs, u)
+	}
+	if id := str(m, "id", "_id", "uuid"); id != "" {
+		g.URLs = append(g.URLs, "https://theporndb.net/movies/"+id)
+	}
+	if site, ok := m["site"].(map[string]interface{}); ok {
+		g.Studio = str(site, "name")
+	}
+	if n := str(m, "scene_index", "scene_number", "order"); n != "" {
+		if i, err := strconv.Atoi(n); err == nil && i > 0 {
+			g.SceneIndex = &i
+		}
+	}
+	return g, true
 }
 
 // ---------------------------------------------------------------- scrapers
@@ -307,72 +387,170 @@ func urlHost(u string) string {
 	return "the scene's page"
 }
 
-// findSceneGroups asks every source about one scene.
+// isEmpireURL tells whether a link is on Adult DVD Empire.
+func isEmpireURL(u string) bool {
+	h := strings.ToLower(urlHost(u))
+	return strings.Contains(h, "adultempire") || strings.Contains(h, "adultdvdempire")
+}
+
+// isEmpireScraper tells whether a movie scraper is Adult DVD Empire's.
+func isEmpireScraper(sc *scraper.Scraper) bool {
+	n := strings.ToLower(sc.ID + " " + sc.Name)
+	return strings.Contains(n, "adultempire") || strings.Contains(n, "adult empire") || strings.Contains(n, "adultdvdempire")
+}
+
+// findSceneGroups asks the sources about one scene, in order of
+// preference, and stops at the first that is sure of a movie (keeping
+// every movie it names, as a scene can be in several):
+//
+//  1. ThePornDB: the scene's own listing, then its movies searched by the
+//     name in the title or file, confirmed by cast or studio
+//  2. the studio: the scrapers of the scene's own pages
+//  3. Adult DVD Empire: the scene's page there, then its movie search
+//  4. the rest: movies you have, other movie scrapers, and names alone
+//
+// Unsure finds along the way become suggestions.
 func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers []*scraper.Scraper) ([]candidate, error) {
 	mgr := GetInstance()
 	f, err := loadSceneFacts(ctx, sceneID, gi)
 	if err != nil {
 		return nil, err
 	}
+	useNames := mgr.Config.GetGroupsFromNames()
+	var hints []nameHint
+	if useNames {
+		hints = nameHints(f.sceneInfo)
+	}
+	var empire, others []*scraper.Scraper
+	for _, sc := range searchers {
+		if isEmpireScraper(sc) {
+			empire = append(empire, sc)
+		} else {
+			others = append(others, sc)
+		}
+	}
+
 	var found []candidate
-
-	// ThePornDB lists the scene in the movie
-	if box := tpdbBox(mgr.Config.GetStashBoxes()); box != nil && f.TPDBID != "" {
-		gs, err := tpdbGroups(ctx, box, f.TPDBID)
-		if err != nil {
-			logger.Debugf("[groups] ThePornDB, scene %d: %v", sceneID, err)
+	sure := func() bool {
+		for _, c := range found {
+			if c.Sure {
+				return true
+			}
 		}
-		for _, g := range gs {
-			found = append(found, candidate{foundGroup: g, Sure: true, Reason: "ThePornDB lists this scene in the movie."})
+		return false
+	}
+	fromPages := func(urls []string, label string) {
+		for _, u := range urls {
+			for _, g := range scraperGroups(ctx, []string{u}) {
+				found = append(found, candidate{foundGroup: g, Sure: true, Reason: label + " (" + urlHost(u) + ") names the movie."})
+			}
 		}
 	}
-
-	// the scrapers of each of the scene's own pages
-	for _, u := range f.URLs {
-		for _, g := range scraperGroups(ctx, []string{u}) {
-			found = append(found, candidate{foundGroup: g, Sure: true, Reason: "The scene's page on " + urlHost(u) + " names the movie."})
+	searchNames := func(scrapers []*scraper.Scraper) {
+		if len(scrapers) == 0 {
+			return
 		}
-	}
-	for i := range found {
-		if found[i].StoredID == nil {
-			if _, ok := gi.match(found[i].Name, found[i].Studio); !ok {
-				fillGroupDetails(ctx, &found[i].foundGroup)
+		for _, h := range hints {
+			if c := fromSearch(ctx, h, f, scrapers); c != nil {
+				found = append(found, *c)
+				if c.Sure {
+					return
+				}
 			}
 		}
 	}
 
-	// names in the title, file name and folder
-	if mgr.Config.GetGroupsFromNames() {
+	// 1. ThePornDB
+	if box := tpdbBox(mgr.Config.GetStashBoxes()); box != nil {
+		if f.TPDBID != "" {
+			gs, err := tpdbGroups(ctx, box, f.TPDBID)
+			if err != nil {
+				logger.Debugf("[groups] ThePornDB, scene %d: %v", sceneID, err)
+			}
+			for _, g := range gs {
+				found = append(found, candidate{foundGroup: g, Sure: true, Reason: "ThePornDB lists this scene in the movie."})
+			}
+		}
+		if !sure() {
+			for _, h := range hints {
+				if c := fromTPDBSearch(ctx, box, h, f); c != nil {
+					found = append(found, *c)
+					if c.Sure {
+						break
+					}
+				}
+			}
+		}
+	}
+
+	// 2. the studio's own page of the scene
+	if !sure() {
+		var studioPages []string
+		for _, u := range f.URLs {
+			if !isEmpireURL(u) {
+				studioPages = append(studioPages, u)
+			}
+		}
+		fromPages(studioPages, "The scene's page")
+	}
+
+	// 3. Adult DVD Empire
+	if !sure() {
+		var empirePages []string
+		for _, u := range f.URLs {
+			if isEmpireURL(u) {
+				empirePages = append(empirePages, u)
+			}
+		}
+		fromPages(empirePages, "Adult DVD Empire's page of the scene")
+	}
+	if !sure() {
+		searchNames(empire)
+	}
+
+	// 4. the rest
+	if !sure() && useNames {
 		have := map[string]bool{}
 		for _, c := range found {
 			have[c.nameKey()] = true
 		}
-		for _, h := range nameHints(f.sceneInfo) {
+		for _, h := range hints {
 			if have[normalName(h.Name)] {
 				continue
 			}
 			if c := fromLibrary(ctx, h, f, gi); c != nil {
 				found = append(found, *c)
 				have[c.nameKey()] = true
-				continue
 			}
-			if c := fromSearch(ctx, h, f, searchers); c != nil {
-				found = append(found, *c)
-				have[c.nameKey()] = true
-				continue
-			}
-			// a name alone is only ever a suggestion
-			if h.Strong {
-				found = append(found, candidate{
-					foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From},
-					Reason:     "Only the " + h.From + " names it; no movie scraper or movie of yours confirms it.",
-				})
-				have[normalName(h.Name)] = true
+		}
+		if !sure() {
+			searchNames(others)
+		}
+		if !sure() {
+			for _, h := range hints {
+				// a name alone is only ever a suggestion
+				if h.Strong && !have[normalName(h.Name)] {
+					found = append(found, candidate{
+						foundGroup: foundGroup{Name: h.Name, SceneIndex: h.SceneIndex, Source: h.From},
+						Reason:     "Only the " + h.From + " names it; no source or movie of yours confirms it.",
+					})
+					have[normalName(h.Name)] = true
+				}
 			}
 		}
 	}
 
-	// the same movie from two sources counts once, the surer one kept
+	// movies a source only named: details from their own page
+	for i := range found {
+		if found[i].Sure && found[i].StoredID == nil && found[i].GroupID == nil {
+			if _, ok := gi.match(found[i].Name, found[i].Studio); !ok {
+				fillGroupDetails(ctx, &found[i].foundGroup)
+			}
+		}
+	}
+
+	// once the first sure source answered, unsure finds of the same name
+	// give way; the same movie from two sources counts once
 	byKey := map[string]int{}
 	var ret []candidate
 	for _, c := range found {
@@ -390,6 +568,43 @@ func findSceneGroups(ctx context.Context, sceneID int, gi *groupIndex, searchers
 		ret = append(ret, c)
 	}
 	return ret, nil
+}
+
+// fromTPDBSearch searches ThePornDB's movies for a name. It is sure only
+// when the movie's cast includes a performer of the scene, or the studio
+// is the same and the scene number was given.
+func fromTPDBSearch(ctx context.Context, box *models.StashBox, h nameHint, f *sceneFacts) *candidate {
+	results, err := tpdbSearchMovies(ctx, box, h.Name)
+	if err != nil {
+		logger.Debugf("[groups] ThePornDB movie search %q: %v", h.Name, err)
+		return nil
+	}
+	var unsure *candidate
+	for _, m := range results {
+		if !similar(m.g.Name, h.Name) {
+			continue
+		}
+		g := m.g
+		if g.SceneIndex == nil {
+			g.SceneIndex = h.SceneIndex
+		}
+		c := candidate{foundGroup: g}
+		if p := sharedName(f.Performers, m.cast); p != "" {
+			c.Sure = true
+			c.Reason = "ThePornDB has the movie named in the " + h.From + ", and " + p + " is in it."
+			return &c
+		}
+		if f.Studio != "" && g.Studio != "" && normalName(f.Studio) == normalName(g.Studio) && h.SceneIndex != nil {
+			c.Sure = true
+			c.Reason = "ThePornDB has the movie named in the " + h.From + ", from the same studio (" + f.Studio + ")."
+			return &c
+		}
+		if unsure == nil {
+			c.Reason = "ThePornDB has a movie with the name in the " + h.From + ", but its cast and studio do not confirm this scene is in it."
+			unsure = &c
+		}
+	}
+	return unsure
 }
 
 // fromLibrary matches a name to a movie already in the library. It is sure
