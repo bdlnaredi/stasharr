@@ -6,6 +6,7 @@ import app.stasharr.data.Api
 import app.stasharr.data.Downloads
 import app.stasharr.data.Repository
 import app.stasharr.data.Session
+import app.stasharr.lock.AppLock
 import app.stasharr.player.AutoPreview
 import app.stasharr.ui.SiteMode
 import app.stasharr.ui.Tv
@@ -41,6 +42,7 @@ class StasharrApp : Application(), ImageLoaderFactory {
         SiteMode.restore(this)
         AutoPreview.restore(this)
         FavoriteAlertsState.restore(this)
+        AppLock.install(this)
     }
 
     // images use the same connection and login as everything else

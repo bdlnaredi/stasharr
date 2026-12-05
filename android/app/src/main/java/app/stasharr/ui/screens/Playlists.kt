@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import app.stasharr.ui.components.Chip
 import app.stasharr.BuildConfig
 import app.stasharr.app
+import app.stasharr.lock.AppLockSettings
 import app.stasharr.alerts.FavoriteAlertsState
 import app.stasharr.ui.store.AlertsRow
 import app.stasharr.update.AppUpdate
@@ -409,6 +410,7 @@ fun ProfileScreen(me: Me?) {
                 )
             }
         }
+        AppLockSettings()
         Spacer(Modifier.height(4.dp))
         AlertsRow()
         run {
