@@ -2089,6 +2089,8 @@ const (
 	WatcherFindGroups      = "stasharr.watcher.find_groups"
 	GroupsLastRun          = "stasharr.groups.last_run"
 	GroupsFromNames        = "stasharr.groups.from_names"
+	MetadataSync           = "stasharr.metadata.sync"
+	MetadataLastRun        = "stasharr.metadata.last_run"
 	ReelDuration           = "stasharr.reels.duration"
 	ReelCount              = "stasharr.reels.count"
 )
@@ -2117,6 +2119,10 @@ func (i *Config) GetWatcherFindGroups() bool { return i.getBoolDefault(WatcherFi
 // GetGroupsFromNames is whether movie names are also read from scene
 // titles, file names and folders.
 func (i *Config) GetGroupsFromNames() bool { return i.getBoolDefault(GroupsFromNames, true) }
+
+// GetMetadataSync is whether metadata is filled in daily from ThePornDB and
+// StashDB.
+func (i *Config) GetMetadataSync() bool { return i.getBoolDefault(MetadataSync, true) }
 
 // GetWatcherPollMinutes returns how often to rescan for changes that file
 // system events miss, such as network shares. 0 disables polling.

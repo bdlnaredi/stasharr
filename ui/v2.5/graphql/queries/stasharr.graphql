@@ -548,3 +548,25 @@ query MovieLinks($status: String!, $page: Int, $per_page: Int) {
     }
   }
 }
+
+query MetadataDuplicates($page: Int, $per_page: Int) {
+  metadataDuplicates(page: $page, per_page: $per_page) {
+    count
+    duplicates {
+      id
+      kind
+      database
+      created_at
+      keep {
+        id
+        name
+        detail
+      }
+      other {
+        id
+        name
+        detail
+      }
+    }
+  }
+}

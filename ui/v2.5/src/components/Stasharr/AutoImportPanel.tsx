@@ -5,6 +5,7 @@ import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { useToast } from "src/hooks/Toast";
 import { useCurrentUser } from "./CurrentUser";
 import { MovieReview } from "./MovieReview";
+import { DuplicateReview } from "./DuplicateReview";
 
 type Config = GQL.LibraryWatcherConfigDataFragment;
 
@@ -34,6 +35,7 @@ export const AutoImportPanel: React.FC = () => {
   const [checkNow] = GQL.useLibraryWatcherCheckNowMutation();
   const [reidentify] = GQL.useLibraryWatcherReidentifyMutation();
   const [findGroups] = GQL.useFindSceneGroupsMutation();
+  const [syncMetadata] = GQL.useSyncMetadataMutation();
   const [saving, setSaving] = useState(false);
 
   if (loading || !data) return <LoadingIndicator />;
@@ -79,6 +81,17 @@ export const AutoImportPanel: React.FC = () => {
       await findGroups({ variables: { again: true } });
       Toast.success(
         "Looking for the movies your scenes are part of. See Settings → Tasks for progress."
+      );
+    } catch (e) {
+      Toast.error(e);
+    }
+  }
+
+  async function onSyncMetadata() {
+    try {
+      await syncMetadata({ variables: { all: true } });
+      Toast.success(
+        "Filling in metadata from ThePornDB and StashDB. See Settings → Tasks for progress."
       );
     } catch (e) {
       Toast.error(e);
@@ -276,6 +289,34 @@ export const AutoImportPanel: React.FC = () => {
             onChange={() => save({ find_groups_from_names: !cfg.find_groups_from_names })}
           />
         </Row>
+
+        <Row
+          heading="Keep metadata filled in from ThePornDB and StashDB"
+          sub="Every day, fills in what is missing (ThePornDB first, then StashDB) for scenes, performers, studios and tags, brings in ThePornDB's scene markers, and completes ThePornDB movies. Nothing you set is replaced; lists only gain entries. Performers and studios are linked to a database only when it lists them in one of your matched scenes. Each item is looked at again monthly."
+        >
+          <div className="d-flex align-items-center" style={{ gap: "0.75rem" }}>
+            <Form.Switch
+              id="watcher-metadata-sync"
+              disabled={disabled}
+              checked={cfg.metadata_sync}
+              onChange={() => save({ metadata_sync: !cfg.metadata_sync })}
+            />
+            <Button variant="secondary" disabled={saving} onClick={() => onSyncMetadata()}>
+              Sync now
+            </Button>
+          </div>
+        </Row>
+
+        <div className="setting">
+          <div className="w-100">
+            <h3>Possible duplicates</h3>
+            <div className="sub-heading">
+              Performers, studios and tags linked to the same ThePornDB or StashDB entry. Merge keeps the first and
+              moves everything from the second into it.
+            </div>
+            <DuplicateReview />
+          </div>
+        </div>
 
         <div className="setting">
           <div className="w-100">

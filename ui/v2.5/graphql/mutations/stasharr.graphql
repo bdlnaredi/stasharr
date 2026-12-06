@@ -287,3 +287,11 @@ mutation ReviewMovieLink($id: ID!, $approve: Boolean!) {
 mutation UndoMovieLink($id: ID!) {
   undoMovieLink(id: $id)
 }
+
+mutation SyncMetadata($all: Boolean) {
+  syncMetadata(all: $all)
+}
+
+mutation ResolveMetadataDuplicate($id: ID!, $merged: Boolean!) {
+  resolveMetadataDuplicate(id: $id, merged: $merged)
+}

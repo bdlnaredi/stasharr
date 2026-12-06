@@ -252,7 +252,18 @@ type tpdbListed struct {
 var (
 	tpdbMovieScenesMu    sync.Mutex
 	tpdbMovieScenesCache = map[string][]tpdbListed{}
+	// the movie's details from the same page
+	tpdbMovieDetailsCache = map[string]*foundGroup{}
 )
+
+// tpdbMovieDetails returns a ThePornDB movie's details, read with its
+// scene listing.
+func tpdbMovieDetails(ctx context.Context, box *models.StashBox, movieID string) *foundGroup {
+	tpdbMovieScenes(ctx, box, movieID)
+	tpdbMovieScenesMu.Lock()
+	defer tpdbMovieScenesMu.Unlock()
+	return tpdbMovieDetailsCache[movieID]
+}
 
 // tpdbMovieScenes reads the scenes ThePornDB lists in a movie (often none).
 func tpdbMovieScenes(ctx context.Context, box *models.StashBox, movieID string) []tpdbListed {
@@ -276,6 +287,11 @@ func tpdbMovieScenes(ctx context.Context, box *models.StashBox, movieID string) 
 				Data map[string]interface{} `json:"data"`
 			}
 			if res.StatusCode == http.StatusOK && json.Unmarshal(body, &doc) == nil && doc.Data != nil {
+				if g, ok := tpdbMovieGroup(doc.Data); ok {
+					tpdbMovieScenesMu.Lock()
+					tpdbMovieDetailsCache[movieID] = &g
+					tpdbMovieScenesMu.Unlock()
+				}
 				if list, ok := doc.Data["scenes"].([]interface{}); ok {
 					for _, x := range list {
 						m, ok := x.(map[string]interface{})
@@ -835,6 +851,7 @@ func LinkSceneGroups(ctx context.Context, sceneIDs []int, progress *job.Progress
 	// ThePornDB listings read fresh each run
 	tpdbMovieScenesMu.Lock()
 	tpdbMovieScenesCache = map[string][]tpdbListed{}
+	tpdbMovieDetailsCache = map[string]*foundGroup{}
 	tpdbMovieScenesMu.Unlock()
 	if progress != nil {
 		progress.SetTotal(len(sceneIDs))
@@ -1093,6 +1110,10 @@ type tpdbSweep struct {
 func sweepTPDBMovie(ctx context.Context, box *models.StashBox, w tpdbSweep) int {
 	r := GetInstance().Repository
 	listed := tpdbMovieScenes(ctx, box, w.TPDBID)
+	// the movie's missing cover and details
+	if d := tpdbMovieDetails(ctx, box, w.TPDBID); d != nil {
+		fillGroupFromTPDB(ctx, w.GroupID, *d)
+	}
 	n := 0
 	err := r.WithTxn(ctx, func(ctx context.Context) error {
 		defer func() { _ = sqlite.MarkTPDBSweep(ctx, w.GroupID) }()

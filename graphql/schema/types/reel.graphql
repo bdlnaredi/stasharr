@@ -54,6 +54,8 @@ type LibraryWatcherConfig {
   find_groups: Boolean!
   "Also read movie names from scene titles, file names and folders"
   find_groups_from_names: Boolean!
+  "Fill in missing metadata daily from ThePornDB, then StashDB"
+  metadata_sync: Boolean!
   "Generate a reel for new scenes after identifying"
   generate_reels: Boolean!
   "Generate covers, previews and sprites for new files"
@@ -92,6 +94,7 @@ input LibraryWatcherConfigInput {
   identify: Boolean
   find_groups: Boolean
   find_groups_from_names: Boolean
+  metadata_sync: Boolean
   generate_reels: Boolean
   generate_media: Boolean
   create_missing: Boolean
@@ -125,6 +128,32 @@ type MovieLink {
   created_at: Time!
 }
 
+"One of two performers, studios or tags linked to the same database entry"
+type MetadataDuplicateItem {
+  id: ID!
+  name: String!
+  "Performers: their disambiguation; studios: their parent studio"
+  detail: String
+}
+
+"Two performers, studios or tags linked to the same ThePornDB or StashDB entry"
+type MetadataDuplicate {
+  id: ID!
+  "performer, studio or tag"
+  kind: String!
+  "The database both are linked to"
+  database: String!
+  "The older one, kept when merged"
+  keep: MetadataDuplicateItem!
+  other: MetadataDuplicateItem!
+  created_at: Time!
+}
+
+type MetadataDuplicatesResult {
+  count: Int!
+  duplicates: [MetadataDuplicate!]!
+}
+
 type MovieLinksResult {
   count: Int!
   links: [MovieLink!]!
@@ -133,6 +162,8 @@ type MovieLinksResult {
 extend type Query {
   "Editor or admin. status: suggested, linked (automatic and approved ones) or rejected. Newest first."
   movieLinks(status: String!, page: Int, per_page: Int): MovieLinksResult!
+  "Editor or admin. Possible duplicates waiting for review, newest first."
+  metadataDuplicates(page: Int, per_page: Int): MetadataDuplicatesResult!
   "Newest first, or shuffled with a seed (any number; keep it for the next pages). start_id puts that reel first."
   findReels(page: Int, per_page: Int, seed: Int, start_id: ID): FindReelsResultType!
   libraryWatcherConfig: LibraryWatcherConfig!
@@ -153,6 +184,10 @@ extend type Mutation {
   reviewMovieLink(id: ID!, approve: Boolean!): Boolean!
   "Editor or admin. Takes the scene out of a movie Stasharr linked it to; it is never linked again."
   undoMovieLink(id: ID!): Boolean!
+  "Editor or admin. Fills in missing metadata from ThePornDB, then StashDB (all: look at everything again, not only what is due). Returns the job id."
+  syncMetadata(all: Boolean): ID!
+  "Editor or admin. Marks a possible duplicate as merged, or as not the same (dismissed)."
+  resolveMetadataDuplicate(id: ID!, merged: Boolean!): Boolean!
   "Admin only"
   configureLibraryWatcher(input: LibraryWatcherConfigInput!): LibraryWatcherConfig!
 }

@@ -7,6 +7,28 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Metadata from ThePornDB and StashDB
+- Every day Stasharr fills in missing metadata from ThePornDB first, then
+  StashDB (Settings → Auto-import → Keep metadata filled in). Nothing you
+  set is replaced, and lists (aliases, links, performers, tags) only gain
+  entries. Each item is looked at again monthly, as both keep adding.
+  - **Scenes**: identified again with each database on its own, so StashDB
+    now fills what ThePornDB left empty (identify used to stop at the
+    first database that matched).
+  - **Performers and studios**: linked to a database only when it lists
+    them in one of your matched scenes (a name alone is not enough), then
+    missing details, photos, aliases and links filled in.
+  - **Tags**: linked by their exact name; empty descriptions and aliases
+    filled in. Never renamed or moved.
+  - **Markers**: ThePornDB's markers added to scenes matched there,
+    skipping ones you already have near the same time.
+  - **Movies**: ThePornDB movies get their missing cover, date, director,
+    description and studio, with their monthly scene listing check.
+  - **Possible duplicates**: two performers, studios or tags linked to the
+    same database entry are listed to merge or dismiss; nothing is merged
+    on its own.
+  - **Sync now** looks at everything again (in batches) right away.
+
 ### Stash 0.32
 - Stasharr now has everything in Stash v0.32.0 (see "Stash v0.32.0" in
   the changelog list), including:
