@@ -8,6 +8,12 @@ on:
       - develop
       - 'releases/**'
   pull_request:
+  # run by the Stash updates workflow on its update branch
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 jobs:
   golangci:
@@ -16,6 +22,8 @@ jobs:
     steps:
       # no tags or depth needed for lint
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: 'go.mod'

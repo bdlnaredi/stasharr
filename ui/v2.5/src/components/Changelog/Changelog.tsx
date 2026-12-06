@@ -1,6 +1,8 @@
 import React from "react";
 import { useChangelogStorage } from "src/hooks/LocalForage";
 import Version from "./Version";
+// Stasharr's own changelog (the same text as CHANGELOG.md in the repository)
+import Stasharr from "src/docs/en/Changelog/stasharr.md";
 import V010 from "src/docs/en/Changelog/v010.md";
 import V011 from "src/docs/en/Changelog/v011.md";
 import V020 from "src/docs/en/Changelog/v020.md";
@@ -37,8 +39,6 @@ import V0290 from "src/docs/en/Changelog/v0290.md";
 import V0300 from "src/docs/en/Changelog/v0300.md";
 import V0310 from "src/docs/en/Changelog/v0310.md";
 import V0320 from "src/docs/en/Changelog/v0320.md";
-
-import Stasharr from "src/docs/en/Changelog/stasharr.md";
 
 import V0290ReleaseNotes from "src/docs/en/ReleaseNotes/v0290.md";
 
@@ -84,16 +84,11 @@ const Changelog: React.FC = () => {
   const currentPage = V0320;
 
   const releases: IStashRelease[] = [
-    // Stasharr's own changes; the same text as CHANGELOG.md in the repository
     {
-      version: `Stasharr ${stashVersion ?? ""}`.trim(),
+      version: currentVersion,
       date: currentDate,
-      page: Stasharr,
-      defaultOpen: true,
-    },
-    {
-      version: "Stash v0.32.0",
       page: currentPage,
+      defaultOpen: true,
     },
     {
       version: "v0.31.1",
@@ -274,12 +269,34 @@ const Changelog: React.FC = () => {
     },
   ];
 
+  // Stasharr: its own changes come first. The newest Stash entry above is
+  // labelled as Stash's, since stashVersion is Stasharr's version. (Kept
+  // apart from the list so Stash's own edits to it apply cleanly.)
+  const shown: IStashRelease[] = [
+    {
+      version: `Stasharr ${stashVersion ?? ""}`.trim(),
+      date: currentDate,
+      page: Stasharr,
+      defaultOpen: true,
+    },
+    ...releases.map((r, i) =>
+      i === 0
+        ? {
+            ...r,
+            version: "Stash (latest included)",
+            date: undefined,
+            defaultOpen: false,
+          }
+        : r
+    ),
+  ];
+
   return (
     <div className="changelog">
       <h1 className="mb-4">
         <FormattedMessage id="config.changelog.header" />
       </h1>
-      {releases.map((r) => (
+      {shown.map((r) => (
         <Version
           key={r.version}
           version={r.version}
