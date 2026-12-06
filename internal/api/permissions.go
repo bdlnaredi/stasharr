@@ -104,7 +104,7 @@ var fileDeletingMutations = map[string]bool{
 var editorQueries = map[string]bool{
 	"directory": true, "parseSceneFilenames": true, "findDuplicateScenes": true,
 	"validateStashBoxCredentials": true,
-	"findScenesByPathRegex":       true, "libraryWatcherConfig": true, "movieLinks": true,
+	"findScenesByPathRegex":       true, "libraryWatcherConfig": true, "movieLinks": true, "metadataDuplicates": true,
 	"scrapeSingleScene": true, "scrapeMultiScenes": true, "scrapeSingleStudio": true,
 	"scrapeSingleTag": true, "scrapeSinglePerformer": true, "scrapeMultiPerformers": true,
 	"scrapeSingleGallery": true, "scrapeSingleMovie": true, "scrapeSingleGroup": true,

@@ -93,6 +93,13 @@ func (s *Manager) runDueMaintenance() {
 		_ = cfg.Write()
 		s.StartGroupBackfill(context.Background(), false)
 	}
+
+	// fill in metadata from ThePornDB and StashDB
+	if cfg.GetMetadataSync() && len(cfg.GetStashBoxes()) > 0 && cfg.GetLastRun(config.MetadataLastRun).Before(startOfToday) {
+		cfg.SetLastRun(config.MetadataLastRun, now)
+		_ = cfg.Write()
+		s.StartMetadataSync(context.Background(), false)
+	}
 }
 
 // ---------------------------------------------------------------- backups

@@ -167,6 +167,7 @@ func watcherConfig() *LibraryWatcherConfig {
 		Identify:            cfg.GetWatcherIdentify(),
 		FindGroups:          cfg.GetWatcherFindGroups(),
 		FindGroupsFromNames: cfg.GetGroupsFromNames(),
+		MetadataSync:        cfg.GetMetadataSync(),
 		GenerateReels:       cfg.GetWatcherGenerateReels(),
 		GenerateMedia:       cfg.GetWatcherGenerateMedia(),
 		CreateMissing:       cfg.GetWatcherCreateMissing(),
@@ -227,6 +228,9 @@ func (r *mutationResolver) ConfigureLibraryWatcher(ctx context.Context, input Li
 	}
 	if input.FindGroupsFromNames != nil {
 		cfg.SetBool(config.GroupsFromNames, *input.FindGroupsFromNames)
+	}
+	if input.MetadataSync != nil {
+		cfg.SetBool(config.MetadataSync, *input.MetadataSync)
 	}
 	if input.ReelsEnabled != nil {
 		cfg.SetBool(config.ReelsEnabled, *input.ReelsEnabled)
@@ -422,4 +426,123 @@ func (r *mutationResolver) UndoMovieLink(ctx context.Context, id string) (bool, 
 		return false, err
 	}
 	return true, nil
+}
+
+func (r *mutationResolver) SyncMetadata(ctx context.Context, all *bool) (string, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return "", err
+	}
+	jobID := manager.GetInstance().StartMetadataSync(context.WithoutCancel(access.WithPrincipal(ctx, nil)), all != nil && *all)
+	return strconv.Itoa(jobID), nil
+}
+
+func (r *mutationResolver) ResolveMetadataDuplicate(ctx context.Context, id string, merged bool) (bool, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return false, err
+	}
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return false, err
+	}
+	status := sqlite.DuplicateDismissed
+	if merged {
+		status = sqlite.DuplicateMerged
+	}
+	if err := r.withTxn(ctx, func(ctx context.Context) error {
+		return sqlite.SetMetadataDuplicateStatus(ctx, n, status)
+	}); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *queryResolver) MetadataDuplicates(ctx context.Context, page *int, perPage *int) (*MetadataDuplicatesResult, error) {
+	if err := access.RequireRole(ctx, access.RoleEditor); err != nil {
+		return nil, err
+	}
+	p, per := 1, 25
+	if page != nil && *page > 0 {
+		p = *page
+	}
+	if perPage != nil && *perPage > 0 && *perPage <= 200 {
+		per = *perPage
+	}
+	boxes := manager.GetInstance().Config.GetStashBoxes()
+	database := func(endpoint string) string {
+		for _, b := range boxes {
+			if strings.EqualFold(strings.TrimRight(b.Endpoint, "/"), strings.TrimRight(endpoint, "/")) && b.Name != "" {
+				return b.Name
+			}
+		}
+		return endpoint
+	}
+	ret := &MetadataDuplicatesResult{Duplicates: []*MetadataDuplicate{}}
+	// (closes duplicates merged or deleted elsewhere, so it writes)
+	err := r.withTxn(ctx, func(ctx context.Context) error {
+		if err := sqlite.CloseGoneDuplicates(ctx); err != nil {
+			return err
+		}
+		list, n, err := sqlite.MetadataDuplicates(ctx, sqlite.DuplicateOpen, p, per)
+		if err != nil {
+			return err
+		}
+		ret.Count = n
+		item := func(kind string, id int) (*MetadataDuplicateItem, error) {
+			it := &MetadataDuplicateItem{ID: strconv.Itoa(id)}
+			switch kind {
+			case "performer":
+				x, err := r.repository.Performer.Find(ctx, id)
+				if err != nil || x == nil {
+					return nil, err
+				}
+				it.Name = x.Name
+				if x.Disambiguation != "" {
+					d := x.Disambiguation
+					it.Detail = &d
+				}
+			case "studio":
+				x, err := r.repository.Studio.Find(ctx, id)
+				if err != nil || x == nil {
+					return nil, err
+				}
+				it.Name = x.Name
+				if x.ParentID != nil {
+					if parent, err := r.repository.Studio.Find(ctx, *x.ParentID); err == nil && parent != nil {
+						d := "part of " + parent.Name
+						it.Detail = &d
+					}
+				}
+			case "tag":
+				x, err := r.repository.Tag.Find(ctx, id)
+				if err != nil || x == nil {
+					return nil, err
+				}
+				it.Name = x.Name
+			}
+			return it, nil
+		}
+		for _, d := range list {
+			keep, err := item(d.Kind, d.KeepID)
+			if err != nil {
+				return err
+			}
+			other, err := item(d.Kind, d.OtherID)
+			if err != nil {
+				return err
+			}
+			if keep == nil || other == nil {
+				continue
+			}
+			ret.Duplicates = append(ret.Duplicates, &MetadataDuplicate{
+				ID:        strconv.Itoa(d.ID),
+				Kind:      d.Kind,
+				Database:  database(d.Endpoint),
+				Keep:      keep,
+				Other:     other,
+				CreatedAt: d.CreatedAt.Timestamp,
+			})
+		}
+		return nil
+	})
+	return ret, err
 }

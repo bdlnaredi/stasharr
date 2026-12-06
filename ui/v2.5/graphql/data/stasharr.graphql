@@ -86,6 +86,7 @@ fragment LibraryWatcherConfigData on LibraryWatcherConfig {
   identify
   find_groups
   find_groups_from_names
+  metadata_sync
   generate_reels
   generate_media
   create_missing
