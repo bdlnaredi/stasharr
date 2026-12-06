@@ -58,8 +58,13 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
   Chrome path to set.
 
 ### Stash updates
-- Once a week GitHub checks for a new Stash release and opens an issue
-  with what changed, so it can be brought into Stasharr.
+- New Stash releases come in automatically. Every Monday a GitHub workflow
+  checks for one, copies Stash's changes onto a branch, runs the build,
+  tests and lint, and when all pass merges it and builds the Docker image.
+- When a change clashes with Stasharr's own, or a check fails, nothing is
+  merged: a pull request or issue says what needs doing.
+- The changelog page now keeps Stasharr's entry apart from Stash's list,
+  so Stash's own changelog edits no longer clash.
 
 ### Movies
 - Fewer wrong movies. A scene need not be part of any movie, a movie's

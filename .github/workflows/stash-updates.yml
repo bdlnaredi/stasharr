@@ -1,8 +1,20 @@
 name: Stash updates
 
 # Once a week, looks for a new release of Stash (the app Stasharr is built
-# on). When there is one, it opens an issue listing what changed, so it can
-# be brought into Stasharr. Nothing is changed in the code automatically.
+# on) and brings it in:
+#
+#  1. copies Stash's commits since the release in .stash-upstream-version
+#     onto a branch, one by one
+#  2. when they all apply, runs the same checks as a pull request (build,
+#     tests and lint) on that branch
+#  3. when the checks pass, merges it into main and builds the Docker image
+#
+# When a commit clashes with Stasharr's own changes, or a check fails, it
+# stops and leaves a pull request and an issue saying what needs doing.
+#
+# (Changes made with this workflow's own token do not start other
+# workflows, so it runs the checks itself and starts the Docker build
+# itself.)
 
 on:
   schedule:
@@ -10,43 +22,213 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
+  contents: write
   issues: write
-  contents: read
+  pull-requests: write
+
+concurrency:
+  group: stash-updates
+  cancel-in-progress: false
 
 jobs:
-  check:
+  apply:
     runs-on: ubuntu-24.04
+    outputs:
+      status: ${{ steps.apply.outputs.status }}
+      latest: ${{ steps.find.outputs.latest }}
+      branch: ${{ steps.find.outputs.branch }}
+      pr: ${{ steps.pr.outputs.number }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Look for a new Stash release
+        id: find
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # the Stash release Stasharr last took changes from
           base=$(cat .stash-upstream-version 2>/dev/null || echo "none")
           latest=$(gh api repos/stashapp/stash/releases/latest --jq .tag_name)
           echo "Stasharr is based on: $base, latest Stash: $latest"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "branch=stash-update/$latest" >> "$GITHUB_OUTPUT"
           if [ "$latest" = "$base" ]; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
             echo "Up to date."
-            exit 0
+          elif git ls-remote --exit-code --heads origin "stash-update/$latest" >/dev/null; then
+            # already tried: the pull request and issue say what to do
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "stash-update/$latest exists already; see its pull request."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
           fi
-          title="Stash $latest is out"
-          if gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q .; then
-            echo "Already reported."
-            exit 0
+
+      - name: Copy Stash's commits
+        id: apply
+        if: steps.find.outputs.new == 'true'
+        env:
+          BASE: ${{ steps.find.outputs.base }}
+          LATEST: ${{ steps.find.outputs.latest }}
+          BRANCH: ${{ steps.find.outputs.branch }}
+        run: |
+          set -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/stashapp/stash.git
+          git fetch --quiet upstream "refs/tags/$BASE:refs/tags/upstream-$BASE" "refs/tags/$LATEST:refs/tags/upstream-$LATEST"
+          git switch -c "$BRANCH"
+
+          commits=$(git rev-list --reverse --no-merges "upstream-$BASE..upstream-$LATEST")
+          total=$(echo "$commits" | grep -c . || true)
+          echo "$total commit(s) from $BASE to $LATEST"
+          applied=0
+          status=clean
+          : > report.md
+          for c in $commits; do
+            title=$(git show -s --format=%s "$c")
+            if git cherry-pick -x "$c" >/dev/null 2>&1; then
+              applied=$((applied + 1))
+              continue
+            fi
+            if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+              # already in Stasharr (nothing left to change)
+              git cherry-pick --skip >/dev/null 2>&1 || git cherry-pick --abort
+              continue
+            fi
+            status=conflict
+            {
+              echo "Stopped at Stash commit \`$(git rev-parse --short "$c")\` **$title**: it clashes with Stasharr's own changes in:"
+              echo
+              git diff --name-only --diff-filter=U | sed 's/^/- `/; s/$/`/'
+              echo
+              echo "$applied of $total commit(s) were copied onto this branch before it."
+            } >> report.md
+            git cherry-pick --abort
+            break
+          done
+
+          if [ "$status" = clean ]; then
+            echo "$LATEST" > .stash-upstream-version
+            git add .stash-upstream-version
+            git commit -q -m "Stash $LATEST: update .stash-upstream-version"
+            echo "All $applied commit(s) applied cleanly." >> report.md
           fi
-          gh label create stash-update --color 1d76db --description "New Stash release to bring in" 2>/dev/null || true
-          notes=$(gh api repos/stashapp/stash/releases/latest --jq .body | head -c 60000)
+          git push --quiet origin "$BRANCH"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat report.md
+
+      - name: Open the pull request
+        id: pr
+        if: steps.find.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.find.outputs.latest }}
+          BASE: ${{ steps.find.outputs.base }}
+          BRANCH: ${{ steps.find.outputs.branch }}
+          STATUS: ${{ steps.apply.outputs.status }}
+        run: |
+          set -euo pipefail
           url=$(gh api repos/stashapp/stash/releases/latest --jq .html_url)
           {
-            echo "A new Stash release is out: [$latest]($url). Stasharr is based on **$base**."
+            echo "Brings in [Stash $LATEST]($url) (Stasharr was based on $BASE)."
             echo
-            echo "Ask Claude to bring it into Stasharr, then set \`.stash-upstream-version\` to \`$latest\`."
+            cat report.md
+            echo
+            if [ "$STATUS" = clean ]; then
+              echo "The checks run next; if they pass, this is merged and the Docker image built automatically."
+            else
+              echo "**Needs work:** ask Claude to finish bringing in Stash $LATEST from this branch."
+            fi
             echo
             echo "## What changed in Stash"
             echo
-            echo "$notes"
+            gh api repos/stashapp/stash/releases/latest --jq .body | head -c 50000
           } > body.md
-          gh issue create --title "$title" --body-file body.md --label stash-update
+          gh label create stash-update --color 1d76db --description "New Stash release to bring in" 2>/dev/null || true
+          # (pull requests from workflows can be turned off in the repository's
+          # Actions settings; then the issue below carries the report)
+          n=$(gh pr create --base main --head "$BRANCH" --title "Bring in Stash $LATEST" --body-file body.md --label stash-update 2>/dev/null | grep -o '[0-9]*$' || true)
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+          if [ "$STATUS" != clean ]; then
+            compare="${{ github.server_url }}/${{ github.repository }}/compare/main...$BRANCH"
+            {
+              echo "Stash $LATEST could not be brought in automatically."
+              echo
+              if [ -n "$n" ]; then echo "See #$n."; else echo "Branch: [$BRANCH]($compare)"; fi
+              echo
+              cat report.md
+            } > issue.md
+            gh issue create --title "Stash $LATEST needs bringing in by hand" --label stash-update --body-file issue.md
+          fi
+
+  checks:
+    needs: apply
+    if: needs.apply.outputs.status == 'clean'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.apply.outputs.branch }}
+
+  lint:
+    needs: apply
+    if: needs.apply.outputs.status == 'clean'
+    uses: ./.github/workflows/golangci-lint.yml
+    with:
+      ref: ${{ needs.apply.outputs.branch }}
+
+  merge:
+    needs: [apply, checks, lint]
+    if: needs.apply.outputs.status == 'clean'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Merge and build the Docker image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.apply.outputs.pr }}
+          LATEST: ${{ needs.apply.outputs.latest }}
+          BRANCH: ${{ needs.apply.outputs.branch }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR" ]; then
+            gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f commit_title="Bring in Stash $LATEST (#$PR)" >/dev/null
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            git fetch --quiet origin "$BRANCH"
+            git merge --squash "origin/$BRANCH"
+            git commit -q -m "Bring in Stash $LATEST" -m "Copied from Stash's commits by the Stash updates workflow; all checks passed."
+            git push --quiet origin HEAD:main
+          fi
+          gh workflow run docker.yml --repo "$REPO" --ref main
+          if [ -n "$PR" ]; then
+            gh pr comment "$PR" --repo "$REPO" --body "All checks passed: merged, and the Docker image is building."
+          fi
+
+  failed:
+    needs: [apply, checks, lint]
+    if: failure() && needs.apply.outputs.status == 'clean'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Say what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.apply.outputs.pr }}
+          LATEST: ${{ needs.apply.outputs.latest }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ needs.apply.outputs.branch }}
+        run: |
+          if [ -n "$PR" ]; then
+            gh pr comment "$PR" --repo "$REPO" --body "Stash $LATEST applied cleanly, but a check failed ([run]($RUN)), so it was not merged. Ask Claude to fix it from this branch."
+          fi
+          gh issue create --repo "$REPO" --title "Stash $LATEST needs fixing before it can be merged" --label stash-update \
+            --body "Stash $LATEST applied cleanly on branch \`$BRANCH\`${PR:+ (#$PR)}, but a check failed ([run]($RUN)), so it was not merged. Ask Claude to fix it from that branch."
