@@ -196,6 +196,10 @@ func syncScenes(ctx context.Context, boxes []*models.StashBox, before time.Time,
 			logger.Warnf("[metadata] scenes from %s: %v", boxLabel(b), err)
 		}
 	}
+	if job.IsCancelled(ctx) {
+		// stopped part way: these get another go next time
+		return nil
+	}
 	return r.WithTxn(ctx, func(ctx context.Context) error {
 		return sqlite.MarkMetadataSynced(ctx, "scene", ids)
 	})
@@ -239,6 +243,7 @@ AND (
 		linkedP, linkedS := 0, 0
 		for i, id := range ids {
 			if job.IsCancelled(ctx) {
+				ids = ids[:i]
 				break
 			}
 			if i > 0 {
@@ -458,6 +463,8 @@ func syncPerformers(ctx context.Context, boxes []*models.StashBox, before time.T
 	}
 	for i, id := range ids {
 		if job.IsCancelled(ctx) {
+			// only what was done counts as synced
+			ids = ids[:i]
 			break
 		}
 		if i > 0 {
@@ -503,6 +510,8 @@ func syncStudios(ctx context.Context, boxes []*models.StashBox, before time.Time
 	}
 	for i, id := range ids {
 		if job.IsCancelled(ctx) {
+			// only what was done counts as synced
+			ids = ids[:i]
 			break
 		}
 		if i > 0 {
@@ -562,6 +571,8 @@ func syncTags(ctx context.Context, boxes []*models.StashBox, before time.Time, _
 	}
 	for i, id := range ids {
 		if job.IsCancelled(ctx) {
+			// only what was done counts as synced
+			ids = ids[:i]
 			break
 		}
 		if i > 0 {
@@ -696,6 +707,8 @@ func syncMarkers(ctx context.Context, boxes []*models.StashBox, before time.Time
 	added := 0
 	for i, id := range ids {
 		if job.IsCancelled(ctx) {
+			// only what was done counts as synced
+			ids = ids[:i]
 			break
 		}
 		if i > 0 {
@@ -731,7 +744,11 @@ func syncMarkers(ctx context.Context, boxes []*models.StashBox, before time.Time
 			}
 			for _, mk := range marks {
 				key := fmt.Sprintf("%s@%.0f", strings.ToLower(mk.Title), mk.Start)
-				if done, err := sqlite.MarkerImported(ctx, id, key); err != nil || done {
+				done, err := sqlite.MarkerImported(ctx, id, key)
+				if err != nil {
+					return err
+				}
+				if done {
 					continue
 				}
 				tagID, err := markerTag(ctx, r, mk.Title)

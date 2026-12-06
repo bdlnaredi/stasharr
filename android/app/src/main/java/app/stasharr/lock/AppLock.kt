@@ -71,6 +71,10 @@ object AppLock {
         useBiometric = p.getBoolean("biometric", true)
         lockAfter = p.getInt("after", 0)
         hideContent = p.getBoolean("hide", true)
+        // wrong PINs survive closing the app, so it cannot be used to skip the wait
+        wrongTries = p.getInt("wrong", 0)
+        val left = (p.getLong("wait_until", 0L) - System.currentTimeMillis()).coerceIn(0L, 900_000L)
+        if (left > 0) waitUntil = SystemClock.elapsedRealtime() + left
         // a fresh start is always locked
         locked = enabled
 
@@ -138,17 +142,30 @@ object AppLock {
     fun tryUnlock(context: Context, pin: String): Boolean {
         if (waitSeconds() > 0) return false
         if (checkPin(context, pin)) {
-            wrongTries = 0
+            resetTries(context)
             locked = false
             return true
         }
         wrongTries++
+        var wallUntil = 0L
         // after 5 wrong: 30 s, doubling each time, at most 15 minutes
         if (wrongTries >= 5) {
             val secs = (30L shl (wrongTries - 5).coerceAtMost(5)).coerceAtMost(900L)
             waitUntil = SystemClock.elapsedRealtime() + secs * 1000
+            wallUntil = System.currentTimeMillis() + secs * 1000
         }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("wrong", wrongTries)
+            .putLong("wait_until", wallUntil)
+            .apply()
         return false
+    }
+
+    private fun resetTries(context: Context) {
+        wrongTries = 0
+        waitUntil = 0L
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("wrong").remove("wait_until").apply()
     }
 
     /** Turns the lock on with a new PIN. */
@@ -210,7 +227,7 @@ object AppLock {
             ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    wrongTries = 0
+                    resetTries(activity)
                     locked = false
                 }
             },

@@ -59,6 +59,12 @@ var viewerMutations = map[string]bool{
 	// accepted but ignored for non-admins, see ConfigureUI
 	"configureUI":        true,
 	"configureUISetting": true,
+	// the viewer site and apps; the resolvers check the scene or comment
+	"prepareOfflineDownload": true,
+	"reelAddView":            true,
+	"siteAddComment":         true,
+	"siteDeleteComment":      true,
+	"markFavoriteAlertsSeen": true,
 }
 
 // Mutations a profile may not run: they belong to the main account.
@@ -113,6 +119,12 @@ var editorQueries = map[string]bool{
 	"scrapeMovieURL": true, "scrapeGroupURL": true,
 }
 
+// Queries that list every file and folder in the library, whatever a tier
+// allows: closed to accounts whose tier limits what they see.
+var unfilteredQueries = map[string]bool{
+	"findFile": true, "findFiles": true, "findFolder": true, "findFolders": true,
+}
+
 // Queries and subscriptions only for admins.
 var adminQueries = map[string]bool{
 	"logs": true, "installedPackages": true, "availablePackages": true,
@@ -162,6 +174,10 @@ func permissionFieldMiddleware(ctx context.Context, next graphql.Resolver) (inte
 	}
 
 	if !p.Role.AtLeast(requiredRole(op, field)) {
+		return nil, fmt.Errorf("%w (%s)", access.ErrForbidden, field)
+	}
+
+	if op != "Mutation" && unfilteredQueries[field] && p.RestrictsContent() {
 		return nil, fmt.Errorf("%w (%s)", access.ErrForbidden, field)
 	}
 

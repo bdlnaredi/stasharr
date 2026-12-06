@@ -5,6 +5,23 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Security and fixes
+- Accounts whose tier limits what they see can no longer list every file
+  and folder path in the library (the folder filter stays empty for them).
+- Sign-in and invite limits behind a reverse proxy now count each
+  visitor on their own, using the address the proxy saw. Addresses a
+  visitor makes up in `X-Forwarded-For` are ignored, so the limits cannot
+  be dodged and one visitor cannot lock everyone else out.
+- Viewers can again add comments, count reel views, prepare offline
+  downloads and clear new-scene alerts; the permission check had blocked
+  them. Each still checks the account can see that scene.
+- Stopping the metadata sync part way no longer marks the items it had
+  not reached yet as done for a month.
+- Android: the saved password and trusted-device token are now encrypted
+  with a key in the Android Keystore (existing ones are encrypted on first
+  start). Wrong app-lock PINs are remembered when the app is closed, so the
+  wait after five wrong tries cannot be skipped.
+
 ### Metadata from ThePornDB and StashDB
 - Every day Stasharr fills in missing metadata from ThePornDB first, then
   StashDB (Settings → Auto-import → Keep metadata filled in). Nothing you

@@ -36,17 +36,34 @@ class Session(context: Context) {
     var username: String?
         get() = prefs.getString("username", null)
         set(v) = prefs.edit().putString("username", v).apply()
+    /** Kept encrypted with a key in the Android Keystore. */
     var password: String?
-        get() = prefs.getString("password", null)
-        set(v) = prefs.edit().putString("password", v).apply()
+        get() = secret("password")
+        set(v) = setSecret("password", v)
     var sessionCookie: String?
         get() = prefs.getString("cookie", null)
         set(v) = prefs.edit().putString("cookie", v).apply()
 
     /** Trusted device token after two-step sign in; skips the code for 90 days. */
     var deviceToken: String?
-        get() = prefs.getString("device", null)
-        set(v) = prefs.edit().putString("device", v).apply()
+        get() = secret("device")
+        set(v) = setSecret("device", v)
+
+    // Older versions stored these as plain text: they are encrypted the
+    // first time they are read.
+    private fun secret(key: String): String? {
+        prefs.getString("$key.enc", null)?.let { return SecretBox.decrypt(it) }
+        val plain = prefs.getString(key, null) ?: return null
+        setSecret(key, plain)
+        return plain
+    }
+
+    private fun setSecret(key: String, v: String?) {
+        val enc = v?.let { SecretBox.encrypt(it) }
+        // never fall back to plain text: without the keystore the password
+        // is simply not remembered
+        prefs.edit().remove(key).putString("$key.enc", enc).apply()
+    }
 
     /** True after signing out, until the user signs in again. */
     var loggedOut: Boolean

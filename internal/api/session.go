@@ -172,13 +172,65 @@ func handleLoginPost() http.HandlerFunc {
 	}
 }
 
-// clientAddress is the address a request came from, without the port.
+// clientAddress is the address a request came from, without the port, for
+// the sign-in limits. Behind a reverse proxy (on the local network, or one
+// set in trusted proxies) it is the address the proxy saw, read from the
+// right of X-Forwarded-For: entries further left come from the client and
+// could be made up to get round the limits.
 func clientAddress(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if i := strings.Index(host, "%"); i != -1 {
+		host = host[:i]
+	}
+	ip := net.ParseIP(host)
+	xff := r.Header.Values("X-Forwarded-For")
+	if ip == nil || len(xff) == 0 {
+		return host
+	}
+	nets, addrs := trustedProxyList()
+	proxy := func(ip net.IP) bool { return isLocalIP(ip) || isTrustedProxy(ip, nets, addrs) }
+	if !proxy(ip) {
+		return host
+	}
+	var hops []string
+	for _, v := range xff {
+		for _, h := range strings.Split(v, ",") {
+			if h = strings.TrimSpace(h); h != "" {
+				hops = append(hops, h)
+			}
+		}
+	}
+	for i := len(hops) - 1; i >= 0; i-- {
+		hop := net.ParseIP(hops[i])
+		if hop == nil {
+			// not an address: nothing left of it can be trusted
+			return host
+		}
+		host = hop.String()
+		if !proxy(hop) {
+			break
+		}
 	}
 	return host
+}
+
+// trustedProxyList reads the trusted proxies setting.
+func trustedProxyList() ([]net.IPNet, []net.IP) {
+	var nets []net.IPNet
+	var addrs []net.IP
+	for _, p := range config.GetInstance().GetTrustedProxies() {
+		if strings.Contains(p, "/") {
+			if _, n, err := net.ParseCIDR(p); err == nil {
+				nets = append(nets, *n)
+			}
+		} else if ip := net.ParseIP(p); ip != nil {
+			addrs = append(addrs, ip)
+		}
+	}
+	return nets, addrs
 }
 
 func handleLogout() http.HandlerFunc {
