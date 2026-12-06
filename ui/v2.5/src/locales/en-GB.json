@@ -501,7 +501,7 @@
       "endpoint": "Endpoint",
       "graphql_endpoint": "GraphQL endpoint",
       "max_requests_per_minute": "Max requests per minute",
-      "max_requests_per_minute_description": "Uses default value of {defaultValue} if set to 0",
+      "max_requests_per_minute_description": "Uses default value of {defaultValue} if set to 0. Shared by everything that uses this database. ThePornDB: 90 unless you set another number, never more than 110 (it allows 120 a minute and 20 every 10 seconds).",
       "name": "Name",
       "title": "Stash-box Endpoints"
     },

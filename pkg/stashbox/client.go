@@ -11,8 +11,6 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/scraper"
 	"github.com/stashapp/stash/pkg/stashbox/graphql"
-
-	"golang.org/x/time/rate"
 )
 
 // DefaultMaxRequestsPerMinute is the default maximum number of requests per minute.
@@ -70,20 +68,6 @@ func setUserAgentHeader() clientv2.RequestInterceptor {
 	}
 }
 
-func rateLimit(n int) clientv2.RequestInterceptor {
-	perSec := float64(n) / 60
-	limiter := rate.NewLimiter(rate.Limit(perSec), 1)
-
-	return func(ctx context.Context, req *http.Request, gqlInfo *clientv2.GQLRequestInfo, res interface{}, next clientv2.RequestInterceptorFunc) error {
-		if err := limiter.Wait(ctx); err != nil {
-			// should only happen if the context is canceled
-			return err
-		}
-
-		return next(ctx, req, gqlInfo, res)
-	}
-}
-
 // NewClient returns a new instance of a stash-box client.
 func NewClient(box models.StashBox, options ...ClientOption) *Client {
 	ret := &Client{
@@ -102,10 +86,14 @@ func NewClient(box models.StashBox, options ...ClientOption) *Client {
 
 	authHeader := setApiKeyHeader(box.APIKey)
 	userAgentHeader := setUserAgentHeader()
-	limitRequests := rateLimit(ret.maxRequestsPerMinute)
+
+	// Stasharr: one limit per database shared by every client, instead of
+	// one per client, and a pause when it answers too many requests.
+	// Images still come through the plain client.
+	limited := &http.Client{Transport: &Transport{Limiter: SharedLimiter(box.Endpoint, ret.maxRequestsPerMinute)}}
 
 	client := &graphql.Client{
-		Client: clientv2.NewClient(ret.httpClient, box.Endpoint, nil, authHeader, userAgentHeader, limitRequests),
+		Client: clientv2.NewClient(limited, box.Endpoint, nil, authHeader, userAgentHeader),
 	}
 
 	ret.client = client

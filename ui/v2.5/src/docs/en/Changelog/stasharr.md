@@ -5,6 +5,21 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### ThePornDB request limits
+- ThePornDB now allows 120 requests a minute per account and 20 every 10
+  seconds. Everything in Stasharr that talks to it (identify, auto-import,
+  the metadata sync, movie search, the tagger) now shares one limit: 90 a
+  minute, evenly spaced, so at most 15 in any 10 seconds, leaving room for
+  other apps on the same account. You can set your own number in Settings →
+  Metadata Providers → ThePornDB → Max requests per minute; it is never
+  allowed above 110.
+- When ThePornDB still answers "too many requests", Stasharr pauses all of
+  its requests for as long as it asks (a minute if it doesn't say, longer
+  if it keeps refusing) and then tries again, instead of failing.
+- StashDB and other databases also get one shared limit each, from their
+  own setting; before, every task kept its own count, so several running
+  together could go over.
+
 ### Security and fixes
 - Accounts whose tier limits what they see can no longer list every file
   and folder path in the library (the folder filter stays empty for them).

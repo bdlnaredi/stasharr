@@ -26,6 +26,7 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/scraper"
 	"github.com/stashapp/stash/pkg/sqlite"
+	"github.com/stashapp/stash/pkg/stashbox"
 	"github.com/stashapp/stash/pkg/utils"
 )
 
@@ -50,7 +51,8 @@ type foundGroup struct {
 
 // ---------------------------------------------------------------- ThePornDB
 
-var tpdbClient = &http.Client{Timeout: 20 * time.Second}
+// shares ThePornDB's request limit with identify and the metadata sync
+var tpdbClient = stashbox.LimitedClient("https://api.theporndb.net", 0, 20*time.Second)
 
 // tpdbBox returns ThePornDB's stash-box settings, if it is set up.
 func tpdbBox(boxes []*models.StashBox) *models.StashBox {
