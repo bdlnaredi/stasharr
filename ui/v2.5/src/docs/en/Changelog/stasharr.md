@@ -5,6 +5,11 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Website fix
+- Scene previews play again when you point at a scene. They stopped with
+  the move to Stash 0.32, whose newer React started the video before the
+  preview was loaded into it.
+
 ### ThePornDB request limits
 - ThePornDB now allows 120 requests a minute per account and 20 every 10
   seconds. Everything in Stasharr that talks to it (identify, auto-import,
