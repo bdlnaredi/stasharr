@@ -1,5 +1,5 @@
 import { SceneBadgePills, SceneRibbon } from "src/components/Shared/SceneRibbon";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as GQL from "src/core/generated-graphql";
 import { count, locale, t, views } from "./i18n";
@@ -213,11 +213,23 @@ export const SceneTile: React.FC<{
   function start() {
     if (!scene.paths.preview) return;
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setPlaying(true);
-      video.current?.play().catch(() => setPlaying(false));
-    }, 250);
+    timer.current = window.setTimeout(() => setPlaying(true), 250);
   }
+
+  // Play once the preview is on the video: since React 18 the state change
+  // above is only applied after the timeout, so calling play() there found
+  // no video yet and the preview never started.
+  useEffect(() => {
+    const v = video.current;
+    if (!playing || !v) return;
+    v.muted = true;
+    v.play().catch((e: DOMException) => {
+      // a newer hover or leaving the card interrupts it: not a failure
+      if (e?.name !== "AbortError") setPlaying(false);
+    });
+  }, [playing]);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function stop() {
     window.clearTimeout(timer.current);
