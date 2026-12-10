@@ -72,7 +72,13 @@ func (b *loginBackdrop) pick(ctx context.Context) ([]int, map[int]bool) {
 	videos := map[int]bool{}
 	if cfg.GetLoginBackdrop() != "off" {
 		err := b.repository.WithReadTxn(ctx, func(ctx context.Context) error {
-			picked, err := sqlite.LoginBackdropSceneIDs(ctx, cfg.GetLoginBackdropTag(), backdropCount*2)
+			previews := cfg.GetLoginBackdrop() == "previews"
+			pool := backdropCount * 2
+			if previews {
+				// look further, to fill the tiles with scenes that have a preview
+				pool = backdropCount * 6
+			}
+			picked, err := sqlite.LoginBackdropSceneIDs(ctx, cfg.GetLoginBackdropTag(), pool)
 			if err != nil {
 				return err
 			}
@@ -80,6 +86,7 @@ func (b *loginBackdrop) pick(ctx context.Context) ([]int, map[int]bool) {
 			if err != nil {
 				return err
 			}
+			var stills []int
 			for _, s := range scenes {
 				if s == nil || len(ids) >= backdropCount {
 					continue
@@ -89,8 +96,19 @@ func (b *loginBackdrop) pick(ctx context.Context) ([]int, map[int]bool) {
 				}
 				if _, err := os.Stat(previewPath(s)); err == nil {
 					videos[s.ID] = true
+					ids = append(ids, s.ID)
+				} else if previews {
+					// only if there are not enough with a preview
+					stills = append(stills, s.ID)
+				} else {
+					ids = append(ids, s.ID)
 				}
-				ids = append(ids, s.ID)
+			}
+			for _, id := range stills {
+				if len(ids) >= backdropCount {
+					break
+				}
+				ids = append(ids, id)
 			}
 			return nil
 		})
