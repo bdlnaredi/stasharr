@@ -238,11 +238,68 @@
     // The backdrop: columns of scene pictures sliding slowly up and down,
     // some of them playing their short preview.
     (function() {
-        var MAX_VIDEOS = 6;
         var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         var phone = window.innerWidth < 640;
+        // videos playing at once; tiles beyond this show their picture
+        // until a playing one slides off screen
+        var MAX_PLAYING = phone ? 8 : 24;
+        var playing = 0;
+        var waiting = [];
 
-        function tile(item, withVideo) {
+        // A tile's preview plays while the tile is on screen, and is let go
+        // when it slides off, so every tile on screen can be live without
+        // loading all of them at once.
+        function startVideo(t) {
+            if (t._video || !t._src) return;
+            if (playing >= MAX_PLAYING) {
+                if (waiting.indexOf(t) === -1) waiting.push(t);
+                return;
+            }
+            playing++;
+            var v = document.createElement("video");
+            v.muted = true;
+            v.defaultMuted = true;
+            v.loop = true;
+            v.autoplay = true;
+            v.playsInline = true;
+            v.setAttribute("muted", "");
+            v.setAttribute("playsinline", "");
+            v.preload = "auto";
+            v.addEventListener("playing", function() { t.classList.add("playing"); });
+            v.addEventListener("error", function() { stopVideo(t); t._src = null; });
+            v.src = t._src;
+            t._video = v;
+            t.appendChild(v);
+            var p = v.play();
+            if (p && p.catch) p.catch(function() {});
+        }
+
+        function stopVideo(t) {
+            var i = waiting.indexOf(t);
+            if (i !== -1) waiting.splice(i, 1);
+            var v = t._video;
+            if (!v) return;
+            t._video = null;
+            t.classList.remove("playing");
+            v.pause();
+            v.removeAttribute("src");
+            v.load();
+            if (v.parentNode) v.parentNode.removeChild(v);
+            playing--;
+            while (playing < MAX_PLAYING && waiting.length) startVideo(waiting.shift());
+        }
+
+        var observer = null;
+        if (!still && "IntersectionObserver" in window) {
+            observer = new IntersectionObserver(function(entries) {
+                entries.forEach(function(e) {
+                    if (e.isIntersecting) startVideo(e.target);
+                    else stopVideo(e.target);
+                });
+            }, { rootMargin: "60px 0px" });
+        }
+
+        function tile(item) {
             var t = document.createElement("div");
             t.className = "tile";
             var img = document.createElement("img");
@@ -251,20 +308,9 @@
             img.src = item.image;
             img.onerror = function() { t.classList.add("empty"); };
             t.appendChild(img);
-            if (withVideo && item.video) {
-                var v = document.createElement("video");
-                v.muted = true;
-                v.loop = true;
-                v.autoplay = true;
-                v.playsInline = true;
-                v.setAttribute("muted", "");
-                v.setAttribute("playsinline", "");
-                v.preload = "auto";
-                v.src = item.video;
-                v.addEventListener("playing", function() { t.classList.add("playing"); });
-                t.appendChild(v);
-                var p = v.play();
-                if (p && p.catch) p.catch(function() {});
+            if (item.video && observer) {
+                t._src = item.video;
+                observer.observe(t);
             }
             return t;
         }
@@ -290,7 +336,6 @@
             }
 
             var cols = phone ? 2 : window.innerWidth < 1100 ? 3 : 4;
-            var videosLeft = phone ? 2 : MAX_VIDEOS;
             for (var c = 0; c < cols; c++) {
                 var col = document.createElement("div");
                 col.className = "col " + (c % 2 ? "down" : "up");
@@ -304,10 +349,7 @@
                 // the list twice, so the loop has no seam
                 var all = mine.concat(mine);
                 for (var j = 0; j < all.length; j++) {
-                    // previews only on the first copy, one or two per column
-                    var play = !still && j < mine.length && videosLeft > 0 && all[j].video && (j % 2 === c % 2);
-                    if (play) videosLeft--;
-                    track.appendChild(tile(all[j], play));
+                    track.appendChild(tile(all[j]));
                 }
                 col.appendChild(track);
                 box.appendChild(col);

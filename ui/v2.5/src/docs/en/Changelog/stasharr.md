@@ -5,6 +5,13 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Login page
+- With "live previews" chosen for the login page, every tile on screen now
+  plays its preview, not just one or two. Previews start as a tile slides
+  into view and stop as it slides out, so the page stays light.
+- The login page now picks scenes that have a preview made first, and only
+  fills the remaining tiles with pictures.
+
 ### Website fix
 - Scene previews play again when you point at a scene. They stopped with
   the move to Stash 0.32, whose newer React started the video before the
