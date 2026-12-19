@@ -94,7 +94,7 @@ func (r *Resolver) offlineResult(ctx context.Context, scene *models.Scene, quali
 		ret.Error = &e
 	}
 	if st.Status == manager.OfflineReady {
-		if f := scene.Files.Primary(); f != nil && quality == "original" {
+		if f := scene.Files.Primary(); f != nil && quality == "original" && !scene.IsPart() {
 			ret.Size = int(f.Size)
 		}
 		u, err := offlineURL(ctx, scene.ID, quality)
@@ -164,7 +164,8 @@ func (rs sceneRoutes) Offline(w http.ResponseWriter, r *http.Request) {
 
 	path := f.Path
 	ext := filepath.Ext(f.Basename)
-	if q.Height > 0 {
+	if q.Height > 0 || scene.IsPart() {
+		// Stasharr: a part is cut out of its file, even in original quality
 		path = manager.OfflineFilePath(scene.ID, q.ID)
 		st := manager.OfflineStatus(scene.ID, q.ID)
 		if st == nil || st.Status != manager.OfflineReady {

@@ -24,6 +24,12 @@ fragment SceneData on Scene {
   play_duration
   play_count
 
+  # Stasharr: one part of a longer file
+  part {
+    start
+    end
+  }
+
   play_history
   o_history
 

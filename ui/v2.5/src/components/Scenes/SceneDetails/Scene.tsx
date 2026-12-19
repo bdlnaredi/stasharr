@@ -64,6 +64,7 @@ import { useCurrentUser } from "src/components/Stasharr/CurrentUser";
 import { SceneReelsPanel } from "src/components/Stasharr/SceneReelsPanel";
 import { PlaylistButtons } from "src/components/Stasharr/PlaylistButtons";
 import { SimilarScenesPanel } from "src/components/Stasharr/SimilarScenesPanel";
+import { ScenePartsPanel } from "src/components/Stasharr/ScenePartsPanel";
 
 const SubmitStashBoxDraft = lazyComponent(
   () => import("src/components/Dialogs/SubmitDraft")
@@ -654,6 +655,11 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
             )}
             {isEditor && (
               <Nav.Item>
+                <Nav.Link eventKey="scene-parts-panel">Parts</Nav.Link>
+              </Nav.Item>
+            )}
+            {isEditor && (
+              <Nav.Item>
                 <Nav.Link eventKey="scene-edit-panel">
                   <FormattedMessage id="actions.edit" />
                 </Nav.Link>
@@ -724,6 +730,16 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
               onDelete={() => setIsDeleteAlertOpen(true)}
             />
           </Tab.Pane>
+          {isEditor && (
+            <Tab.Pane eventKey="scene-parts-panel" mountOnEnter>
+              <ScenePartsPanel
+                scene={scene}
+                getPosition={() => getPlayerPosition()}
+                onSeek={setTimestamp}
+                isVisible={activeTabKey === "scene-parts-panel"}
+              />
+            </Tab.Pane>
+          )}
           <Tab.Pane eventKey="scene-similar-panel" mountOnEnter unmountOnExit>
             <SimilarScenesPanel sceneId={scene.id} />
           </Tab.Pane>

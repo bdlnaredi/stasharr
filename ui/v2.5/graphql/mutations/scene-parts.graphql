@@ -1,0 +1,14 @@
+# Stasharr: several scenes inside one file
+mutation SceneSplit($input: SceneSplitInput!) {
+  sceneSplit(input: $input)
+}
+
+mutation SceneSetPart($id: ID!, $start: Float, $end: Float) {
+  sceneSetPart(id: $id, start: $start, end: $end) {
+    id
+    part {
+      start
+      end
+    }
+  }
+}

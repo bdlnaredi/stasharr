@@ -134,6 +134,12 @@ func (j *IdentifyJob) identifyScene(ctx context.Context, s *models.Scene, source
 	if job.IsCancelled(ctx) {
 		return
 	}
+	if s.IsPart() {
+		// Stasharr: a part shares its file's fingerprints, which would find
+		// the whole video; parts are filled in from the scene they came from
+		logger.Infof("Not identifying %q: it is a part of a longer file", s.GetTitle())
+		return
+	}
 
 	var taskError error
 	j.progress.ExecuteTask("Identifying "+s.Path, func() {

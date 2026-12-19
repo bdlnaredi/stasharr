@@ -649,6 +649,9 @@ export const ScenePlayer: React.FC<IScenePlayerProps> = PatchComponent(
               label: stream.label ?? undefined,
               offset: !isDirect(src),
               duration,
+              // Stasharr: a part of a longer file plays only that part
+              clipStart: scene.part?.start,
+              clipEnd: scene.part?.end,
             };
           })
       );

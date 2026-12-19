@@ -167,6 +167,10 @@ func indexScene(ctx context.Context, url, model string, sceneID int) error {
 			return err
 		}
 		vf = s.Files.Primary()
+		if s.IsPart() {
+			// Stasharr: the whole file is indexed under its own scene
+			vf = nil
+		}
 		return nil
 	}); err != nil {
 		return err

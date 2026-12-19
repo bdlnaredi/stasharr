@@ -95,6 +95,10 @@ func PlanDuplicateCleanup(ctx context.Context, opts DuplicateCleanupOptions) ([]
 				if primaryVideo(s) == nil {
 					continue
 				}
+				// Stasharr: never clean up a video that is split into parts
+				if shared, err := sqlite.FileShared(ctx, s.ID); err != nil || shared {
+					continue
+				}
 				scenes = append(scenes, s)
 			}
 			if len(scenes) < 2 {

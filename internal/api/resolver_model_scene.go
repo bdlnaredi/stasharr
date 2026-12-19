@@ -92,7 +92,14 @@ func (r *sceneResolver) Files(ctx context.Context, obj *models.Scene) ([]*VideoF
 
 	ret := make([]*VideoFile, len(files))
 
+	_, partLength, isPart := obj.PartWindow()
 	for i, f := range files {
+		if isPart && f != nil {
+			// Stasharr: a part is as long as the part, not its whole file
+			cp := *f
+			cp.Duration = partLength
+			f = &cp
+		}
 		ret[i] = &VideoFile{
 			VideoFile: f,
 		}

@@ -1,0 +1,24 @@
+# Stasharr: several scenes inside one file
+query SceneFileScenes($id: ID!) {
+  findScene(id: $id) {
+    id
+    part {
+      start
+      end
+    }
+    file_scenes {
+      id
+      title
+      part {
+        start
+        end
+      }
+      files {
+        duration
+      }
+      paths {
+        screenshot
+      }
+    }
+  }
+}

@@ -5,6 +5,27 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Several scenes inside one file
+- A long video (a compilation, or a full movie) can now be split into
+  parts: open the scene, go to the new **Parts** tab, and mark where each
+  scene starts and ends ("Now" takes the player's position, or make one
+  part per marker). Each part becomes a scene of its own, with its own
+  title, cover, preview, thumbnails, markers, rating and watch history.
+  The parts share the original file: nothing is copied or converted.
+- Parts can get the video's studio, performers, tags, date and movies
+  (numbered in order), and the markers that fall inside them.
+- A part plays only its own stretch on the website and in the Android app
+  (casting starts at the part), and shows its own length everywhere. A part can be moved
+  later, or made the whole video again. The whole video keeps its own scene.
+- Offline downloads of a part are cut out of the file (in original quality
+  without converting, where the format allows).
+- Parts share their file's fingerprints, so they are kept out of
+  fingerprint matching (identify, the daily metadata sync), out of
+  fingerprint submissions to ThePornDB and StashDB, and out of the
+  duplicate checker and duplicate clean-up. The renamer leaves a part's
+  file alone, and deleting a part never deletes the file another scene
+  uses. Reels, AI markers and frame search skip parts for now.
+
 ### Login page
 - With "live previews" chosen for the login page, every tile on screen now
   plays its preview, not just one or two. Previews start as a tile slides

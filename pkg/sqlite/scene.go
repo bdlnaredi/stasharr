@@ -70,6 +70,10 @@ type sceneRow struct {
 
 	// not used in resolutions or updates
 	CoverBlob zero.String `db:"cover_blob"`
+
+	// Stasharr: a part of a longer file; written only by SetScenePart
+	PartStart null.Float `db:"part_start" goqu:"skipinsert,skipupdate"`
+	PartEnd   null.Float `db:"part_end" goqu:"skipinsert,skipupdate"`
 }
 
 func (r *sceneRow) fromScene(o models.Scene) {
@@ -122,6 +126,11 @@ func (r *sceneQueryRow) resolve() *models.Scene {
 
 		ResumeTime:   r.ResumeTime,
 		PlayDuration: r.PlayDuration,
+	}
+
+	if r.PartStart.Valid && r.PartEnd.Valid {
+		start, end := r.PartStart.Float64, r.PartEnd.Float64
+		ret.PartStart, ret.PartEnd = &start, &end
 	}
 
 	if r.PrimaryFileFolderPath.Valid && r.PrimaryFileBasename.Valid {
@@ -1527,6 +1536,9 @@ func (qb *SceneStore) FindDuplicates(ctx context.Context, distance int, duration
 	if err != nil {
 		return nil, err
 	}
+
+	// Stasharr: parts of one file share its fingerprint but are not copies
+	query.addWhere("scenes.part_start IS NULL")
 
 	// Add necessary joins for duplicate checking
 	query.addJoins(

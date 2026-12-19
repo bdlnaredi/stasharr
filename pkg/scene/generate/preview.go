@@ -195,7 +195,7 @@ func (g Generator) previewVideoChunk(lockCtx *fsutil.LockContext, fn string, opt
 
 	trimOptions := transcoder.TranscodeOptions{
 		OutputPath: options.OutputPath,
-		StartTime:  options.StartTime,
+		StartTime:  options.StartTime + g.Offset,
 		Duration:   options.Duration,
 
 		XError:   !fallback,

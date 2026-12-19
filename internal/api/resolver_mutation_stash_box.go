@@ -35,7 +35,15 @@ func (r *mutationResolver) SubmitStashBoxFingerprints(ctx context.Context, input
 		return false, err
 	}
 
-	return client.SubmitFingerprints(ctx, scenes)
+	// Stasharr: a part's fingerprints are its whole file's; sending them
+	// would tell the database the whole video is that part
+	whole := scenes[:0]
+	for _, s := range scenes {
+		if !s.IsPart() {
+			whole = append(whole, s)
+		}
+	}
+	return client.SubmitFingerprints(ctx, whole)
 }
 
 func (r *mutationResolver) StashBoxBatchPerformerTag(ctx context.Context, input manager.StashBoxBatchTagInput) (string, error) {

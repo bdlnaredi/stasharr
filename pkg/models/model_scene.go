@@ -38,6 +38,12 @@ type Scene struct {
 	ResumeTime   float64 `json:"resume_time"`
 	PlayDuration float64 `json:"play_duration"`
 
+	// Stasharr: set when the scene is one part of a longer file, such as one
+	// scene of a compilation or full movie: where in the file it starts and
+	// ends, in seconds. Saved only by SetScenePart, never by Update.
+	PartStart *float64 `json:"part_start,omitempty"`
+	PartEnd   *float64 `json:"part_end,omitempty"`
+
 	URLs         RelatedStrings  `json:"urls"`
 	GalleryIDs   RelatedIDs      `json:"gallery_ids"`
 	TagIDs       RelatedIDs      `json:"tag_ids"`
@@ -265,14 +271,34 @@ func (s Scene) DisplayName() string {
 // GetHash returns the hash of the scene, based on the hash algorithm provided. If
 // hash algorithm is MD5, then Checksum is returned. Otherwise, OSHash is returned.
 func (s Scene) GetHash(hashAlgorithm HashAlgorithm) string {
+	var hash string
 	switch hashAlgorithm {
 	case HashAlgorithmMd5:
-		return s.Checksum
+		hash = s.Checksum
 	case HashAlgorithmOshash:
-		return s.OSHash
+		hash = s.OSHash
 	}
 
-	return ""
+	// Stasharr: parts share their file, so each gets its own name for its
+	// preview, sprite and cover
+	if hash != "" && s.IsPart() {
+		hash += "-p" + strconv.Itoa(s.ID)
+	}
+
+	return hash
+}
+
+// IsPart tells whether the scene is one part of a longer file.
+func (s Scene) IsPart() bool {
+	return s.PartStart != nil && s.PartEnd != nil && *s.PartEnd > *s.PartStart
+}
+
+// PartWindow is where the part starts in its file and how long it is.
+func (s Scene) PartWindow() (start float64, length float64, ok bool) {
+	if !s.IsPart() {
+		return 0, 0, false
+	}
+	return *s.PartStart, *s.PartEnd - *s.PartStart, true
 }
 
 // SceneFileType represents the file metadata for a scene.

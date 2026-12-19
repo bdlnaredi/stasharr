@@ -104,7 +104,7 @@ func (g Generator) markerPreviewVideo(input string, options sceneMarkerOptions) 
 
 		trimOptions := transcoder.TranscodeOptions{
 			Duration:   options.Duration,
-			StartTime:  options.Seconds,
+			StartTime:  options.Seconds + g.Offset,
 			OutputPath: tmpFn,
 			VideoCodec: ffmpeg.VideoCodecLibX264,
 			VideoArgs:  videoArgs,
@@ -165,7 +165,7 @@ func (g Generator) sceneMarkerWebp(input string, options sceneMarkerOptions) gen
 
 		trimOptions := transcoder.TranscodeOptions{
 			Duration:   markerImageDuration,
-			StartTime:  float64(options.Seconds),
+			StartTime:  float64(options.Seconds) + g.Offset,
 			OutputPath: tmpFn,
 			VideoCodec: ffmpeg.VideoCodecLibWebP,
 			VideoArgs:  videoArgs,
@@ -214,7 +214,7 @@ func (g Generator) sceneMarkerScreenshot(input string, options SceneMarkerScreen
 			Width:      options.Width,
 		}
 
-		args := transcoder.ScreenshotTime(input, options.Seconds, ssOptions)
+		args := transcoder.ScreenshotTime(input, options.Seconds+g.Offset, ssOptions)
 
 		return g.generate(lockCtx, args)
 	}

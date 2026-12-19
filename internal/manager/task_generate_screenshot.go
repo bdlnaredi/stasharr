@@ -55,10 +55,19 @@ func (t *GenerateCoverTask) Start(ctx context.Context) {
 	}
 
 	var at float64
+	duration := videoFile.Duration
+	start, length, isPart := t.Scene.PartWindow()
+	if isPart {
+		duration = length
+	}
 	if t.ScreenshotAt == nil {
-		at = float64(videoFile.Duration) * 0.2
+		at = float64(duration) * 0.2
 	} else {
 		at = *t.ScreenshotAt
+	}
+	if isPart {
+		// Stasharr: times are in the part's own time
+		at = min(at, length) + start
 	}
 
 	// we'll generate the screenshot, grab the generated data and set it
