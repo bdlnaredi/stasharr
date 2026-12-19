@@ -166,7 +166,7 @@ func PrepareOffline(scene *models.Scene, quality string) (*OfflineState, error) 
 
 	st := &OfflineState{Status: OfflineQueued}
 	select {
-	case offline.queue <- offlineJob{sceneID: scene.ID, quality: q, input: f.Path, duration: f.Duration, cut: isPart, start: start}:
+	case offline.queue <- offlineJob{sceneID: scene.ID, quality: q, input: f.Path, duration: partOr(f.Duration, length, isPart), cut: isPart, start: start}:
 	default:
 		return nil, errors.New("too many downloads are being prepared; try again later")
 	}
@@ -279,6 +279,14 @@ func convertOffline(j offlineJob, progress func(float64)) (int64, error) {
 		return 0, err
 	}
 	return info.Size(), nil
+}
+
+// partOr is a part's length, or the whole file's.
+func partOr(whole, part float64, isPart bool) float64 {
+	if isPart {
+		return part
+	}
+	return whole
 }
 
 // TouchOffline marks a converted file as used, so it is kept longer.
