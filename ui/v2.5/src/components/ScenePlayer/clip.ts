@@ -93,7 +93,12 @@ function clipMiddleware(player: VideoJsPlayer) {
         // a live transcode: start the stream at the part
         const url = new URL(srcObj.src);
         url.searchParams.set("start", clipStart.toString());
-        next(null, { ...srcObj, src: url.toString(), startAt: clipStart });
+        const live: IClipSource = {
+          ...srcObj,
+          src: url.toString(),
+          startAt: clipStart,
+        };
+        next(null, live);
         return;
       }
       next(null, srcObj);
