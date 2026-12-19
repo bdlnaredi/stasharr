@@ -322,9 +322,13 @@ class PlayerActivity : FragmentActivity() {
         castSource = src
         var url = src.url
         castOffset = 0.0
-        if (!src.seekable && startSeconds > 1) {
-            url += (if (url.contains('?')) "&" else "?") + "start=" + startSeconds.toInt()
+        // a part of a longer file: start at the part, and count from there
+        val partStart = s.part?.takeIf { it.end > it.start }?.start ?: 0.0
+        if (!src.seekable && (startSeconds > 1 || partStart > 0)) {
+            url += (if (url.contains('?')) "&" else "?") + "start=" + (partStart + startSeconds.toInt()).toInt()
             castOffset = startSeconds.toInt().toDouble()
+        } else if (src.seekable) {
+            castOffset = -partStart
         }
         val item = MediaItem.Builder()
             .setUri(url)
@@ -337,7 +341,7 @@ class PlayerActivity : FragmentActivity() {
                     .build()
             )
             .build()
-        cp.setMediaItem(item, if (src.seekable) (startSeconds * 1000).toLong() else 0L)
+        cp.setMediaItem(item, if (src.seekable) ((partStart + startSeconds) * 1000).toLong() else 0L)
         cp.prepare()
         cp.play()
     }
@@ -496,8 +500,12 @@ class PlayerActivity : FragmentActivity() {
         val src = sources.getOrNull(sourceIndex) ?: return
         var url = src.url
         offsetSeconds = 0.0
-        if (!src.seekable && startSeconds > 1) {
-            url += (if (url.contains('?')) "&" else "?") + "start=" + startSeconds.toInt()
+        // a part of a longer file plays only that part; a download of it is
+        // already cut
+        val part = s.part?.takeIf { !src.isLocal && it.end > it.start }
+        val partStart = part?.start ?: 0.0
+        if (!src.seekable && (startSeconds > 1 || part != null)) {
+            url += (if (url.contains('?')) "&" else "?") + "start=" + (partStart + startSeconds.toInt()).toInt()
             offsetSeconds = startSeconds.toInt().toDouble()
         }
 
@@ -515,6 +523,20 @@ class PlayerActivity : FragmentActivity() {
         val item = MediaItem.Builder()
             .setUri(url)
             .apply { if (src.isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .apply {
+                if (part != null) {
+                    val clip = MediaItem.ClippingConfiguration.Builder()
+                    if (src.seekable) {
+                        clip.setStartPositionMs((part.start * 1000).toLong())
+                        clip.setEndPositionMs((part.end * 1000).toLong())
+                    } else {
+                        // the stream already starts where asked
+                        val left = part.end - part.start - offsetSeconds
+                        clip.setEndPositionMs((maxOf(1.0, left) * 1000).toLong())
+                    }
+                    setClippingConfiguration(clip.build())
+                }
+            }
             .setSubtitleConfigurations(subs)
             .setMediaMetadata(
                 MediaMetadata.Builder()
@@ -548,7 +570,7 @@ class PlayerActivity : FragmentActivity() {
         val target = seconds.coerceIn(0.0, maxOf(0.0, durationSeconds() - 1))
         if (castingTo != null) {
             val cs = castSource
-            if (cs != null && cs.seekable) castPlayer?.seekTo((target * 1000).toLong()) else castFrom(target)
+            if (cs != null && cs.seekable) castPlayer?.seekTo(((target - castOffset) * 1000).toLong()) else castFrom(target)
             return
         }
         val p = player ?: return

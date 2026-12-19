@@ -1,9 +1,16 @@
 import { debounce } from "lodash-es";
 import videojs, { VideoJsPlayer } from "video.js";
+// Stasharr: parts of a longer file; registered first so it comes before
+// this layer
+import "./clip";
 
 export interface ISource extends videojs.Tech.SourceObject {
   offset?: boolean;
   duration?: number;
+  // Stasharr: set by the parts layer, where the stream starts in the file
+  startAt?: number;
+  clipStart?: number;
+  clipEnd?: number;
 }
 
 interface ICue extends TextTrackCue {
@@ -124,7 +131,7 @@ function offsetMiddleware(player: VideoJsPlayer) {
       next: (err: unknown, src: videojs.Tech.SourceObject) => void
     ) {
       if (srcObj.offset && srcObj.duration) {
-        updateOffsetStart(0);
+        updateOffsetStart(srcObj.startAt ?? 0);
       } else {
         updateOffsetStart(undefined);
       }

@@ -57,6 +57,11 @@ type Generator struct {
 	MarkerPaths  MarkerPaths
 	ScenePaths   ScenePaths
 	Overwrite    bool
+
+	// Stasharr: where a scene that is one part of a longer file starts in
+	// it; added to every time given to the preview, sprite and marker
+	// generators, which work in the part's own time.
+	Offset float64
 }
 
 type generateFn func(lockCtx *fsutil.LockContext, tmpFn string) error

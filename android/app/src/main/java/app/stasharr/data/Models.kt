@@ -59,6 +59,10 @@ data class Marker(
     val label: String get() = title.ifBlank { primaryTag?.name ?: "Marker" }
 }
 
+/** Where a scene that is one part of a longer file starts and ends in it, in seconds. */
+@Serializable
+data class ScenePart(val start: Double, val end: Double)
+
 @Serializable
 data class StreamEndpoint(
     val url: String,
@@ -90,6 +94,8 @@ data class Scene(
     @SerialName("created_at") val createdAt: String? = null,
     /** The movies (groups) the scene is part of. */
     val groups: List<SceneGroup> = emptyList(),
+    /** Set when the scene is one part of a longer file: only that part plays. */
+    val part: ScenePart? = null,
 ) {
     /**
      * New: released in the last week. Without a release date, added in the

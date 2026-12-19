@@ -151,7 +151,7 @@ func syncScenes(ctx context.Context, boxes []*models.StashBox, before time.Time,
 	var ids []int
 	if err := r.WithReadTxn(ctx, func(ctx context.Context) error {
 		var err error
-		ids, err = sqlite.MetadataDue(ctx, "scene", before, syncSceneBatch, "x.organized = 0")
+		ids, err = sqlite.MetadataDue(ctx, "scene", before, syncSceneBatch, "x.organized = 0 AND x.part_start IS NULL")
 		return err
 	}); err != nil {
 		return err

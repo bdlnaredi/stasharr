@@ -70,6 +70,9 @@ type offlineJob struct {
 	quality  OfflineQuality
 	input    string
 	duration float64
+	// Stasharr: a part of a longer file is cut out of it
+	cut   bool
+	start float64
 }
 
 // how long converted files are kept after their last download
@@ -140,7 +143,8 @@ func PrepareOffline(scene *models.Scene, quality string) (*OfflineState, error) 
 	if f == nil {
 		return nil, errors.New("the scene has no file")
 	}
-	if q.Height == 0 {
+	start, length, isPart := scene.PartWindow()
+	if q.Height == 0 && !isPart {
 		return &OfflineState{Status: OfflineReady, Progress: 1, Size: f.Size}, nil
 	}
 	if GetInstance().FFMpeg == nil {
@@ -162,7 +166,7 @@ func PrepareOffline(scene *models.Scene, quality string) (*OfflineState, error) 
 
 	st := &OfflineState{Status: OfflineQueued}
 	select {
-	case offline.queue <- offlineJob{sceneID: scene.ID, quality: q, input: f.Path, duration: f.Duration}:
+	case offline.queue <- offlineJob{sceneID: scene.ID, quality: q, input: f.Path, duration: partOr(f.Duration, length, isPart), cut: isPart, start: start}:
 	default:
 		return nil, errors.New("too many downloads are being prepared; try again later")
 	}
@@ -214,20 +218,28 @@ func convertOffline(j offlineJob, progress func(float64)) (int64, error) {
 	tmp := out + ".part.mp4"
 	_ = os.Remove(tmp)
 
-	scale := fmt.Sprintf("scale=-2:'min(%d,ih)'", j.quality.Height)
-	args := []string{
-		"-hide_banner", "-nostats", "-v", "error", "-y",
-		"-i", j.input,
-		"-map", "0:v:0", "-map", "0:a:0?",
-		"-sn", "-dn",
-		"-vf", scale,
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", strconv.Itoa(j.quality.CRF),
-		"-profile:v", "high", "-pix_fmt", "yuv420p",
-		"-c:a", "aac", "-b:a", j.quality.Audio, "-ac", "2",
-		"-movflags", "+faststart",
-		"-progress", "pipe:1",
-		tmp,
+	args := []string{"-hide_banner", "-nostats", "-v", "error", "-y"}
+	if j.cut {
+		args = append(args, "-ss", strconv.FormatFloat(j.start, 'f', 3, 64))
 	}
+	args = append(args, "-i", j.input)
+	if j.cut {
+		args = append(args, "-t", strconv.FormatFloat(j.duration, 'f', 3, 64))
+	}
+	args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn")
+	if j.quality.Height == 0 {
+		// the original quality of a part: cut out without converting
+		args = append(args, "-c", "copy", "-avoid_negative_ts", "make_zero")
+	} else {
+		scale := fmt.Sprintf("scale=-2:'min(%d,ih)'", j.quality.Height)
+		args = append(args,
+			"-vf", scale,
+			"-c:v", "libx264", "-preset", "veryfast", "-crf", strconv.Itoa(j.quality.CRF),
+			"-profile:v", "high", "-pix_fmt", "yuv420p",
+			"-c:a", "aac", "-b:a", j.quality.Audio, "-ac", "2",
+		)
+	}
+	args = append(args, "-movflags", "+faststart", "-progress", "pipe:1", tmp)
 	cmd := ff.Command(context.Background(), args)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -267,6 +279,14 @@ func convertOffline(j offlineJob, progress func(float64)) (int64, error) {
 		return 0, err
 	}
 	return info.Size(), nil
+}
+
+// partOr is a part's length, or the whole file's.
+func partOr(whole, part float64, isPart bool) float64 {
+	if isPart {
+		return part
+	}
+	return whole
 }
 
 // TouchOffline marks a converted file as used, so it is kept longer.

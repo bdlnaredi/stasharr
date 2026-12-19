@@ -486,6 +486,10 @@ func MarkSceneWithAI(ctx context.Context, sceneID int) (int, error) {
 			return err
 		}
 		vf = s.Files.Primary()
+		if s.IsPart() {
+			// Stasharr: AI markers look at the whole file; not for parts yet
+			vf = nil
+		}
 		return nil
 	}); err != nil {
 		return 0, err

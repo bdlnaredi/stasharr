@@ -106,7 +106,7 @@ func (j *ReelJob) Execute(ctx context.Context, progress *job.Progress) error {
 		}
 		progress.ExecuteTask(fmt.Sprintf("Making reels for scene %d", id), func() {
 			if _, err := GenerateReels(ctx, id, duration, count, j.Overwrite); err != nil {
-				if errors.Is(err, errReelExists) || errors.Is(err, errReelAudio) {
+				if errors.Is(err, errReelExists) || errors.Is(err, errReelAudio) || errors.Is(err, errReelPart) {
 					return
 				}
 				logger.Errorf("[reels] scene %d: %v", id, err)
@@ -120,6 +120,7 @@ func (j *ReelJob) Execute(ctx context.Context, progress *job.Progress) error {
 var (
 	errReelExists = errors.New("scene already has reels")
 	errReelAudio  = errors.New("audio files have no picture for a reel")
+	errReelPart   = errors.New("this scene is a part of a longer file; reels are made from whole videos")
 )
 
 type reelPlan struct {
@@ -155,6 +156,10 @@ func GenerateReels(ctx context.Context, sceneID int, duration float64, count int
 		vf = scene.Files.Primary()
 		if vf == nil {
 			return errors.New("scene has no video file")
+		}
+		if scene.IsPart() {
+			// Stasharr: reels look at the whole file; not for parts yet
+			return errReelPart
 		}
 		markers, err = r.SceneMarker.FindBySceneID(ctx, sceneID)
 		if err != nil {

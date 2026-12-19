@@ -40,7 +40,16 @@ func (t *GeneratePreviewTask) Start(ctx context.Context) {
 			return
 		}
 
-		if err := t.generateVideo(videoChecksum, videoFile.VideoStreamDuration, videoFile.FrameRate); err != nil {
+		duration := videoFile.VideoStreamDuration
+		if start, length, ok := t.Scene.PartWindow(); ok {
+			// Stasharr: a part's preview comes from the part only
+			duration = length
+			g := *t.generator
+			g.Offset = start
+			t.generator = &g
+		}
+
+		if err := t.generateVideo(videoChecksum, duration, videoFile.FrameRate); err != nil {
 			logger.Errorf("error generating preview: %v", err)
 			logErrorOutput(err)
 			return

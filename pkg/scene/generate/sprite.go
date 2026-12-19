@@ -34,13 +34,13 @@ func (g Generator) SpriteScreenshot(ctx context.Context, input string, seconds f
 		ssOptions.Height = size
 	}
 
-	args := transcoder.ScreenshotTime(input, seconds, ssOptions)
+	args := transcoder.ScreenshotTime(input, seconds+g.Offset, ssOptions)
 	img, err := g.generateImage(lockCtx, args)
 	if err != nil {
 		logger.Warnf("[generator] fast sprite screenshot seek failed for %s at %.3fs, retrying with accurate seek: %v", input, seconds, err)
 
 		ssOptions.SlowSeek = true
-		args = transcoder.ScreenshotTime(input, seconds, ssOptions)
+		args = transcoder.ScreenshotTime(input, seconds+g.Offset, ssOptions)
 		return g.generateImage(lockCtx, args)
 	}
 

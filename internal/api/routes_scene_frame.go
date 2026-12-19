@@ -32,8 +32,14 @@ func (rs sceneRoutes) Frame(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if sec > vf.Duration {
-		sec = vf.Duration
+	duration := vf.Duration
+	offset := 0.0
+	if start, length, ok := scene.PartWindow(); ok {
+		// Stasharr: times are in the part's own time
+		duration, offset = length, start
+	}
+	if sec > duration {
+		sec = duration
 	}
 	sec = float64(int(sec))
 	dir := filepath.Join(config.GetInstance().GetGeneratedPath(), "frames")
@@ -45,7 +51,7 @@ func (rs sceneRoutes) Frame(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if err := manager.SaveFrame(ctx, vf.Path, sec, path); err != nil {
+		if err := manager.SaveFrame(ctx, vf.Path, sec+offset, path); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

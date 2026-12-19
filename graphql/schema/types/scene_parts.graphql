@@ -1,0 +1,36 @@
+"Stasharr: where a scene that is one part of a longer file (a compilation or a full movie) starts and ends in that file, in seconds"
+type ScenePart {
+  start: Float!
+  end: Float!
+}
+
+extend type Scene {
+  "Set when the scene is one part of a longer file. Its files then report the part's length."
+  part: ScenePart
+  "The other scenes that use the same file: the whole video and its parts, in the order they come in the file"
+  file_scenes: [Scene!]!
+}
+
+input ScenePartInput {
+  "Defaults to the scene's title with Part 1, Part 2..."
+  title: String
+  "Seconds from the start of the scene"
+  start: Float!
+  end: Float!
+}
+
+input SceneSplitInput {
+  scene_id: ID!
+  parts: [ScenePartInput!]!
+  "Give the parts the scene's studio, performers, tags, date, director and movies (default true)"
+  copy_metadata: Boolean
+  "Copy the scene's markers that fall inside a part to it (default true)"
+  copy_markers: Boolean
+}
+
+extend type Mutation {
+  "Editor or admin. Makes a new scene from each part of a scene's file; the file is shared, nothing is copied. Returns the new scenes' ids."
+  sceneSplit(input: SceneSplitInput!): [ID!]!
+  "Editor or admin. Changes where a part starts and ends (seconds in its file). With both left out, it becomes the whole file again."
+  sceneSetPart(id: ID!, start: Float, end: Float): Scene!
+}

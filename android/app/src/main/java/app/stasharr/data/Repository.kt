@@ -34,6 +34,7 @@ fragment SceneFull on Scene {
   scene_markers { id title seconds primary_tag { id name } }
   sceneStreams { url mime_type label }
   groups { scene_index group { id name front_image_path } }
+  part { start end }
 }
 """
 

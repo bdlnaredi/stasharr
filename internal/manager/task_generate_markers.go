@@ -123,12 +123,20 @@ func (t *GenerateMarkersTask) generateMarker(videoFile *models.VideoFile, scene 
 	sceneHash := scene.GetHash(t.fileNamingAlgorithm)
 	seconds := float64(sceneMarker.Seconds)
 
-	// check if marker past duration
-	if seconds > float64(videoFile.Duration) {
-		return fmt.Errorf("scene marker at %s exceeds scene's video duration of %s", formatSeconds(seconds), formatSeconds(videoFile.Duration))
+	duration := videoFile.Duration
+	g := t.generator
+	if start, length, ok := scene.PartWindow(); ok {
+		// Stasharr: a part's markers are in the part's own time
+		duration = length
+		gc := *t.generator
+		gc.Offset = start
+		g = &gc
 	}
 
-	g := t.generator
+	// check if marker past duration
+	if seconds > float64(duration) {
+		return fmt.Errorf("scene marker at %s exceeds scene's video duration of %s", formatSeconds(seconds), formatSeconds(duration))
+	}
 
 	if t.VideoPreview {
 		if err := g.MarkerPreviewVideo(context.TODO(), videoFile.Path, sceneHash, seconds, sceneMarker.EndSeconds, instance.Config.GetPreviewAudio(), instance.Config.GetMaxMarkerPreviewDuration(), instance.Config.GetDefaultMarkerPreviewDuration()); err != nil {

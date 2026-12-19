@@ -494,7 +494,9 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 		}
 	}
 
-	if j.input.Transcodes {
+	// Stasharr: a part shares its file, whose transcode, fingerprint and
+	// heatmap belong to the whole video
+	if j.input.Transcodes && !scene.IsPart() {
 		forceTranscode := j.input.ForceTranscodes
 		task := &GenerateTranscodeTask{
 			Scene:               *scene,
@@ -510,7 +512,7 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 		}
 	}
 
-	if j.input.Phashes {
+	if j.input.Phashes && !scene.IsPart() {
 		// generate for all files in scene
 		for _, f := range scene.Files.List() {
 			task := &GeneratePhashTask{
@@ -528,7 +530,7 @@ func (j *GenerateJob) queueSceneJobs(ctx context.Context, g *generate.Generator,
 		}
 	}
 
-	if j.input.InteractiveHeatmapsSpeeds {
+	if j.input.InteractiveHeatmapsSpeeds && !scene.IsPart() {
 		task := &GenerateInteractiveHeatmapSpeedTask{
 			repository:          r,
 			Scene:               *scene,

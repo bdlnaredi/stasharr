@@ -279,6 +279,10 @@ func planRename(ctx context.Context, r models.Repository, cfg *config.Config, s 
 		plan.Reason = "File is inside a zip file"
 		return plan, nil
 	}
+	if s.IsPart() {
+		plan.Reason = "Part of a longer file: the file is named after the whole video"
+		return plan, nil
+	}
 	if strings.Contains(tmpl, "{title}") && s.Title == "" {
 		plan.Reason = "No title yet: identify the scene first"
 		return plan, nil

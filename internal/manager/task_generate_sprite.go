@@ -44,11 +44,24 @@ func (t *GenerateSpriteTask) Start(ctx context.Context) {
 		cfg.SpriteInterval = instance.Config.GetSpriteInterval()
 	}
 
+	start, length, isPart := t.Scene.PartWindow()
+	if isPart {
+		// Stasharr: a part's sprite covers the part only
+		videoFile.FileDuration = length
+		videoFile.VideoStreamDuration = length
+		videoFile.FrameCount = int64(length * videoFile.FrameRate)
+	}
+
 	generator, err := NewSpriteGenerator(*videoFile, sceneHash, imagePath, vttPath, cfg)
 
 	if err != nil {
 		logger.Errorf("error creating sprite generator: %s", err.Error())
 		return
+	}
+	if isPart {
+		generator.g.Offset = start
+		// seeking by frame number would start from the beginning of the file
+		generator.SlowSeek = false
 	}
 	generator.Overwrite = t.Overwrite
 
