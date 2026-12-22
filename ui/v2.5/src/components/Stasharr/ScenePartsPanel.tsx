@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button, Form, InputGroup } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import * as GQL from "src/core/generated-graphql";
@@ -17,6 +17,8 @@ interface IRow {
   title: string;
   start: string;
   end: string;
+  // found by looking at the video, with no clear break before it
+  maybe?: boolean;
 }
 
 interface IProps {
@@ -50,6 +52,16 @@ export const ScenePartsPanel: React.FC<IProps> = ({
   });
   const [split] = GQL.useSceneSplitMutation();
   const [setPart] = GQL.useSceneSetPartMutation();
+  const [findParts] = GQL.useSceneFindPartsMutation();
+
+  // looking for the scenes in the video
+  const [looking, setLooking] = useState(false);
+  const finding = GQL.useScenePartSuggestionsQuery({
+    variables: { id: scene.id },
+    skip: !isVisible || !looking,
+    pollInterval: looking ? 2000 : 0,
+    fetchPolicy: "network-only",
+  });
 
   const length = scene.files[0]?.duration ?? 0;
   const part = scene.part ?? null;
@@ -63,6 +75,41 @@ export const ScenePartsPanel: React.FC<IProps> = ({
   // editing where this part is, in the file's own time
   const [partStart, setPartStart] = useState(part ? fmt(part.start) : "");
   const [partEnd, setPartEnd] = useState(part ? fmt(part.end) : "");
+
+  const found = finding.data?.scenePartSuggestions;
+  useEffect(() => {
+    if (!looking || !found) return;
+    if (found.status === "done") {
+      setLooking(false);
+      const list = found.parts.map((p) => ({
+        key: nextKey++,
+        title: "",
+        start: fmt(p.start),
+        end: fmt(p.end),
+        maybe: !p.sure,
+      }));
+      if (list.length <= 1) {
+        Toast.success("It looks like one scene: no breaks found.");
+      } else {
+        Toast.success(
+          `Found ${list.length} scenes. Check them, then make the parts.`
+        );
+      }
+      setRows(list.length > 1 ? list : []);
+    } else if (found.status === "failed") {
+      setLooking(false);
+      Toast.error(found.error || "Could not look at the video.");
+    }
+  }, [found, looking, Toast]);
+
+  async function onFind() {
+    try {
+      await findParts({ variables: { id: scene.id } });
+      setLooking(true);
+    } catch (e) {
+      Toast.error(e);
+    }
+  }
 
   function now() {
     return Math.max(0, Math.min(getPosition() ?? 0, length));
@@ -315,6 +362,11 @@ export const ScenePartsPanel: React.FC<IProps> = ({
                 Remove
               </Button>
             </div>
+            {r.maybe && !problems[i] && (
+              <div className="text-warning small" style={{ marginLeft: 30 }}>
+                Maybe: no clear break before this one. Check where it starts.
+              </div>
+            )}
             {problems[i] && (
               <div className="text-danger small" style={{ marginLeft: 30 }}>
                 {problems[i]}
@@ -324,6 +376,13 @@ export const ScenePartsPanel: React.FC<IProps> = ({
         ))}
 
         <div className="d-flex flex-wrap mb-3" style={{ gap: 8 }}>
+          <Button variant="primary" disabled={looking} onClick={onFind}>
+            {looking
+              ? `Looking at the video… ${Math.round(
+                  (found?.progress ?? 0) * 100
+                )}%`
+              : "Find the scenes for me"}
+          </Button>
           <Button variant="secondary" onClick={() => addRow()}>
             Add a part
           </Button>
