@@ -34,3 +34,30 @@ extend type Mutation {
   "Editor or admin. Changes where a part starts and ends (seconds in its file). With both left out, it becomes the whole file again."
   sceneSetPart(id: ID!, start: Float, end: Float): Scene!
 }
+
+"A scene found in a long video, in seconds of the scene that was looked at"
+type ScenePartSuggestion {
+  start: Float!
+  end: Float!
+  "The break before it is clear: a black screen or silence as well as a change of picture"
+  sure: Boolean!
+}
+
+"How looking for the scenes in a video is going"
+type ScenePartFinding {
+  "running, done or failed"
+  status: String!
+  progress: Float!
+  error: String
+  parts: [ScenePartSuggestion!]!
+}
+
+extend type Query {
+  "Editor or admin. The latest look for the scenes in a video, if any."
+  scenePartSuggestions(id: ID!): ScenePartFinding
+}
+
+extend type Mutation {
+  "Editor or admin. Looks for where each scene starts in a long video, in the background. Returns the job id."
+  sceneFindParts(id: ID!): ID!
+}
