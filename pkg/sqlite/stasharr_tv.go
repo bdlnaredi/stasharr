@@ -7,6 +7,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -43,11 +45,11 @@ func idsFromJSON(s string) []int {
 }
 
 func idsToJSON(ids []int) string {
-	if ids == nil {
-		ids = []int{}
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.Itoa(id)
 	}
-	b, _ := json.Marshal(ids)
-	return string(b)
+	return "[" + strings.Join(parts, ",") + "]"
 }
 
 func (r tvChannelRow) channel() TVChannel {
