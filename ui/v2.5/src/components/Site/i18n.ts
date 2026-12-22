@@ -49,6 +49,34 @@ export function locale(): string {
 type Tr = { hi: string; fr: string; ru: string; es: string };
 
 const dict: Record<string, Tr> = {
+  // TV
+  TV: { hi: "टीवी", fr: "TV", ru: "ТВ", es: "TV" },
+  Live: { hi: "लाइव", fr: "En direct", ru: "Эфир", es: "En vivo" },
+  "Channel up": { hi: "अगला चैनल", fr: "Chaîne suivante", ru: "Следующий канал", es: "Canal siguiente" },
+  "Channel down": { hi: "पिछला चैनल", fr: "Chaîne précédente", ru: "Предыдущий канал", es: "Canal anterior" },
+  "Sound on": { hi: "आवाज़ चालू", fr: "Son", ru: "Звук", es: "Sonido" },
+  "Open scene": { hi: "दृश्य खोलें", fr: "Ouvrir la scène", ru: "Открыть сцену", es: "Abrir escena" },
+  "Full screen": { hi: "पूरी स्क्रीन", fr: "Plein écran", ru: "Во весь экран", es: "Pantalla completa" },
+  left: { hi: "बाकी", fr: "restant", ru: "осталось", es: "restante" },
+  "Manage channels": { hi: "चैनल प्रबंधित करें", fr: "Gérer les chaînes", ru: "Управление каналами", es: "Gestionar canales" },
+  "Nothing to show on this channel right now.": {
+    hi: "इस चैनल पर अभी दिखाने के लिए कुछ नहीं है।",
+    fr: "Rien à montrer sur cette chaîne pour le moment.",
+    ru: "Сейчас на этом канале нечего показать.",
+    es: "No hay nada que mostrar en este canal ahora.",
+  },
+  "No channels have anything to show yet.": {
+    hi: "अभी किसी चैनल पर दिखाने के लिए कुछ नहीं है।",
+    fr: "Aucune chaîne n'a encore rien à montrer.",
+    ru: "Пока ни на одном канале нечего показать.",
+    es: "Ningún canal tiene nada que mostrar todavía.",
+  },
+  "Keys: ▲ ▼ change channel, M sound, F full screen, I info.": {
+    hi: "कुंजियाँ: ▲ ▼ चैनल बदलें, M आवाज़, F पूरी स्क्रीन, I जानकारी।",
+    fr: "Touches : ▲ ▼ changer de chaîne, M son, F plein écran, I infos.",
+    ru: "Клавиши: ▲ ▼ сменить канал, M звук, F во весь экран, I информация.",
+    es: "Teclas: ▲ ▼ cambiar de canal, M sonido, F pantalla completa, I información.",
+  },
   // header and footer
   Home: { hi: "होम", fr: "Accueil", ru: "Главная", es: "Inicio" },
   Scenes: { hi: "दृश्य", fr: "Scènes", ru: "Сцены", es: "Escenas" },

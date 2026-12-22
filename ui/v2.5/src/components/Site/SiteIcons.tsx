@@ -43,6 +43,12 @@ const paths: Record<string, React.ReactNode> = {
     </>
   ),
   reels: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  tv: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="2.5" />
+      <path d="m8 3 4 4 4-4" />
+    </>
+  ),
   list: <path d="M6 3h12v18l-6-4-6 4z" />,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   plus: <path d="M12 5v14M5 12h14" />,

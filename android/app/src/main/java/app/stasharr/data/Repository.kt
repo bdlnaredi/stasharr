@@ -587,6 +587,30 @@ class Repository(private val api: Api) {
         return data["playlistCreate"].decode<Playlist?>(null)
     }
 
+    private val tvProgramme = """
+      start end file_start file_end title
+      scene { id title date files { path duration } paths { screenshot stream } studio { id name } performers { id name gender } }
+    """
+
+    /** Every TV channel with something to watch, and what each shows now. */
+    suspend fun tvGuide(): List<TvNow> {
+        val data = api.gql(
+            "query { tvGuide { channel { id name kind built_in } offset programme { $tvProgramme } } }"
+        )
+        return data["tvGuide"].decode(emptyList())
+    }
+
+    /** What a channel shows now, and the next few programmes; null when it has nothing. */
+    suspend fun tvNow(id: String, next: Int = 3): TvNow? {
+        val data = api.gql(
+            """query(${'$'}id: ID!, ${'$'}next: Int) {
+              tvNow(id: ${'$'}id, next: ${'$'}next) { channel { id name kind built_in } offset programme { $tvProgramme } next { $tvProgramme } }
+            }""",
+            vars { put("id", id); put("next", next) }
+        )
+        return data["tvNow"].decode<TvNow?>(null)
+    }
+
     /** Reels newest first, or shuffled with a seed (kept for the next pages). */
     suspend fun reels(page: Int, perPage: Int = 15, seed: Int = 0): Page<Reel> {
         val data = api.gql(

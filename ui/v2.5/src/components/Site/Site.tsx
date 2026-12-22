@@ -42,6 +42,7 @@ import { Discreet, DiscreetSettings, hideNow, loadDiscreet } from "./SiteDiscree
 import { MiniPlayer, MiniPlayerProvider, miniPlayerOn, setMiniPlayerOn } from "./SiteMiniPlayer";
 import { ProfileAvatar, ProfilesPage, profileWasPicked, useProfileSwitch } from "./SiteProfiles";
 import { RecapPage } from "./SiteRecap";
+import { TVPage } from "./SiteTV";
 import "./site.scss";
 import "./siteLayouts.scss";
 import "./siteExtras.scss";
@@ -92,6 +93,10 @@ const NavLinks: React.FC<{ female: boolean }> = ({ female }) => {
       <NavLink to="/site/photos">
         <SiteIcon name="photos" />
         <span>{t("Photos")}</span>
+      </NavLink>
+      <NavLink to="/site/tv">
+        <SiteIcon name="tv" />
+        <span>{t("TV")}</span>
       </NavLink>
       {canViewReels && (
         <NavLink to="/site/reels">
@@ -508,6 +513,7 @@ const Site: React.FC = () => {
             <Route path="/site/search" component={SearchPage} />
             <Route path="/site/my-list" component={MyListPage} />
             <Route path="/site/reels" component={ReelsPage} />
+            <Route path="/site/tv" component={TVPage} />
             <Route path="/site/account" component={AccountPage} />
             <Route path="/site/profiles" component={ProfilesPage} />
             <Route path="/site/recap" component={RecapPage} />

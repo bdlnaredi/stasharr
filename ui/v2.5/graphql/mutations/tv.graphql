@@ -1,0 +1,10 @@
+# Stasharr: TV channels
+mutation TVChannelSave($input: TVChannelInput!) {
+  tvChannelSave(input: $input) {
+    ...TVChannelData
+  }
+}
+
+mutation TVChannelDelete($id: ID!) {
+  tvChannelDelete(id: $id)
+}

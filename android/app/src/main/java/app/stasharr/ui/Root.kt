@@ -54,6 +54,7 @@ import app.stasharr.ui.components.rememberLoad
 import app.stasharr.ui.screens.BrowseScreen
 import app.stasharr.ui.screens.DownloadsScreen
 import app.stasharr.ui.screens.HomeScreen
+import app.stasharr.ui.screens.TvScreen
 import app.stasharr.ui.screens.LoginScreen
 import app.stasharr.ui.screens.PerformerScreen
 import app.stasharr.ui.screens.PlaylistScreen
@@ -97,6 +98,7 @@ class Navigator(private val nav: NavHostController, private val context: Context
     fun channels() = nav.navigate("channels")
     fun movie(id: String) = nav.navigate("movie/$id")
     fun movies() = nav.navigate("movies")
+    fun tv() = nav.navigate("tv")
     fun gallery(id: String) = nav.navigate("gallery/$id")
     fun photos() = nav.navigate("photos")
     fun admin() = nav.navigate("admin")
@@ -330,6 +332,7 @@ private fun MainScaffold() {
                     composable("categories") { StoreCategories() }
                     composable("channels") { StoreChannels() }
                     composable("movies") { MoviesScreen() }
+                    composable("tv") { TvScreen() }
                     composable("photos") { PhotosScreen() }
                     composable("movie/{id}") { MovieScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("gallery/{id}") { GalleryScreen(it.arguments?.getString("id").orEmpty()) }

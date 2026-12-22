@@ -246,6 +246,7 @@ fun StoreHome() {
                                 MosaicChunk(block, onScene = { nav.scene(it.id) }, model = home.performers.getOrNull(i), onModel = { nav.performer(it.id) })
                             }
                         }
+                        item(key = "tv") { StoreTvRow() }
                         item(key = "movies") { StoreMoviesRow() }
                         item(key = "photos") { StorePhotosRow() }
                         item(key = "foot") { StoreFooter() }
@@ -256,6 +257,7 @@ fun StoreHome() {
                     data.rows.forEachIndexed { i, (row, content) ->
                         item(key = "row-$i-${row.type}") { HomeRowView(row, content) }
                     }
+                    item(key = "tv") { StoreTvRow() }
                     item(key = "movies") { StoreMoviesRow() }
                     item(key = "photos") { StorePhotosRow() }
                     item(key = "foot") { StoreFooter() }
@@ -876,6 +878,38 @@ internal fun AlertsRow() {
             )
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.TextMuted)
+    }
+}
+
+/** What's on TV now, when any channel has something to show. */
+@Composable
+private fun StoreTvRow() {
+    val nav = LocalNav.current
+    val list = rememberLoad(Unit) { app.repo.tvGuide() }.value.orEmpty()
+    if (list.isEmpty()) return
+    StoreHeader("On TV now", onAll = { nav.tv() }, allText = "Watch TV")
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(list, key = { it.channel.id }) { g ->
+            Column(Modifier.width(200.dp).clickable { nav.tv() }) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
+                    AsyncImage(
+                        model = g.programme.scene.paths.screenshot,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Text(
+                        "● LIVE",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFE11D48)).padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+                Text(g.channel.name, color = Brand.Text, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                Text(g.programme.displayTitle, color = Brand.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

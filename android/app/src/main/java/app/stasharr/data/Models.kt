@@ -59,6 +59,38 @@ data class Marker(
     val label: String get() = title.ifBlank { primaryTag?.name ?: "Marker" }
 }
 
+/** A TV channel: an endless programme of scenes, or of marker moments. */
+@Serializable
+data class TvChannel(
+    val id: String,
+    val name: String,
+    val kind: String = "scenes",
+    @SerialName("built_in") val builtIn: Boolean = false,
+)
+
+/** One thing a channel shows; file times are where it is in the scene's file. */
+@Serializable
+data class TvProgramme(
+    val start: Double,
+    val end: Double,
+    @SerialName("file_start") val fileStart: Double,
+    @SerialName("file_end") val fileEnd: Double,
+    val title: String? = null,
+    val scene: Scene,
+) {
+    val length: Double get() = end - start
+    val displayTitle: String get() = title?.takeIf { it.isNotBlank() } ?: scene.displayTitle
+}
+
+/** What a channel shows now, how far into it, and what comes next. */
+@Serializable
+data class TvNow(
+    val channel: TvChannel,
+    val programme: TvProgramme,
+    val offset: Double,
+    val next: List<TvProgramme> = emptyList(),
+)
+
 /** Where a scene that is one part of a longer file starts and ends in it, in seconds. */
 @Serializable
 data class ScenePart(val start: Double, val end: Double)

@@ -68,6 +68,7 @@ import app.stasharr.ui.store.AlertsRow
 import app.stasharr.update.AppUpdate
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.LiveTv
 import app.stasharr.data.Me
 import app.stasharr.data.Playlist
 import app.stasharr.ui.LocalNav
@@ -356,6 +357,13 @@ fun ProfileScreen(me: Me?) {
             if (offline.isEmpty()) "Downloads" else "Downloads · ${offline.count { it.done }}",
             onClick = { nav.downloads() },
             icon = Icons.Rounded.DownloadForOffline,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        Spacer(Modifier.height(10.dp))
+        GlassButton(
+            "TV",
+            onClick = { nav.tv() },
+            icon = Icons.Rounded.LiveTv,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         if (me?.role == "ADMIN") {

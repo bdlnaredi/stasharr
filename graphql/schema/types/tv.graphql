@@ -1,0 +1,66 @@
+"Stasharr: a TV channel, an endless programme of scenes or marker moments"
+type TVChannel {
+  id: ID!
+  name: String!
+  "scenes or moments"
+  kind: String!
+  tag_ids: [ID!]!
+  performer_ids: [ID!]!
+  studio_ids: [ID!]!
+  group_ids: [ID!]!
+  "How long each moment plays, on a moments channel"
+  clip_seconds: Int!
+  "Always there: Everything, Best moments, New this month, My favourites"
+  built_in: Boolean!
+}
+
+"One thing a channel shows: a scene, or a moment of one"
+type TVProgramme {
+  scene: Scene!
+  "Seconds in the scene's own time"
+  start: Float!
+  end: Float!
+  "Seconds in the scene's file: these differ from start and end for a part of a longer file"
+  file_start: Float!
+  file_end: Float!
+  "The moment's title, on a moments channel"
+  title: String
+}
+
+"What a channel shows now"
+type TVNow {
+  channel: TVChannel!
+  programme: TVProgramme!
+  "How far into the programme the channel is, in seconds"
+  offset: Float!
+  next: [TVProgramme!]!
+}
+
+input TVChannelInput {
+  "Leave out to add a channel"
+  id: ID
+  name: String!
+  "scenes or moments"
+  kind: String!
+  tag_ids: [ID!]
+  performer_ids: [ID!]
+  studio_ids: [ID!]
+  group_ids: [ID!]
+  clip_seconds: Int
+}
+
+extend type Query {
+  "Every channel with something the viewer can watch, and what it shows now"
+  tvGuide: [TVNow!]!
+  "What a channel shows now, and the next few programmes"
+  tvNow(id: ID!, next: Int): TVNow
+  "Admin. The channels admins made, to change them"
+  tvChannels: [TVChannel!]!
+}
+
+extend type Mutation {
+  "Admin. Adds or changes a channel"
+  tvChannelSave(input: TVChannelInput!): TVChannel!
+  "Admin. Removes a channel"
+  tvChannelDelete(id: ID!): Boolean!
+}

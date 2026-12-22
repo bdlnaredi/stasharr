@@ -97,6 +97,7 @@ var adminMutations = map[string]bool{
 	"userTierCreate": true, "userTierUpdate": true, "userTierDestroy": true,
 	"configureTrash": true, "trashRestore": true, "trashDelete": true,
 	"duplicateCleanup": true, "configureRenamer": true, "renameScenes": true,
+	"tvChannelSave": true, "tvChannelDelete": true,
 }
 
 // Mutations that delete files from disk when delete_file is set.
@@ -131,6 +132,7 @@ var adminQueries = map[string]bool{
 	"dlnaStatus": true, "users": true, "userTiers": true,
 	"loggingSubscribe": true,
 	"trashBin":         true, "duplicateCleanupPreview": true, "renamerConfig": true, "renamePreview": true,
+	"tvChannels": true,
 }
 
 func requiredRole(op string, field string) access.Role {
