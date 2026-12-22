@@ -1,0 +1,74 @@
+# Stasharr: TV channels
+fragment TVProgrammeData on TVProgramme {
+  start
+  end
+  file_start
+  file_end
+  title
+  scene {
+    id
+    title
+    date
+    files {
+      path
+      duration
+    }
+    paths {
+      screenshot
+      stream
+    }
+    studio {
+      id
+      name
+    }
+    performers {
+      id
+      name
+    }
+  }
+}
+
+fragment TVChannelData on TVChannel {
+  id
+  name
+  kind
+  tag_ids
+  performer_ids
+  studio_ids
+  group_ids
+  clip_seconds
+  built_in
+}
+
+query TVGuide {
+  tvGuide {
+    channel {
+      ...TVChannelData
+    }
+    offset
+    programme {
+      ...TVProgrammeData
+    }
+  }
+}
+
+query TVNow($id: ID!, $next: Int) {
+  tvNow(id: $id, next: $next) {
+    channel {
+      ...TVChannelData
+    }
+    offset
+    programme {
+      ...TVProgrammeData
+    }
+    next {
+      ...TVProgrammeData
+    }
+  }
+}
+
+query TVChannels {
+  tvChannels {
+    ...TVChannelData
+  }
+}

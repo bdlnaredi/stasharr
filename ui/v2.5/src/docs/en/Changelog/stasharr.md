@@ -5,6 +5,23 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### TV
+- New **TV** page on the website (in the menu) and in the Android app
+  (on the home screen and the You page): endless channels that are on
+  whether anyone watches. Tune in and it plays from wherever the channel
+  is now, then keeps going, like real TV. The order is shuffled each day.
+- Built-in channels: Everything, Best moments (short clips around
+  markers), New this month, and My favourites (scenes with each viewer's
+  favourite models). Admins add their own with **Manage channels**: whole
+  scenes or moments, from any tags, performers, studios and movies, with
+  how long each moment plays.
+- A channel guide shows what each channel is showing, with a progress bar
+  and the time left. Change channel with the ▲ ▼ buttons, the arrow keys
+  or, on the phone, a swipe up or down on the picture. "Open scene" plays
+  the scene from where TV was.
+- Everyone sees only what their tier allows; channels with nothing for a
+  viewer are left out. Videos the browser or phone cannot play are
+  converted on the fly. Parts of longer files play only their part.
 ### Find the scenes in a long video
 - In a video's **Parts** tab, **Find the scenes for me** looks through it
   and fills in where each scene starts and ends. It reads only the key

@@ -55,6 +55,7 @@ import app.stasharr.data.Tag
 import androidx.compose.foundation.clickable
 import app.stasharr.data.Playlist
 import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.LiveTv
 import app.stasharr.data.Performer
 import app.stasharr.data.Scene
 import app.stasharr.data.SceneScope
@@ -272,12 +273,13 @@ fun HomeScreen() {
             solid = scrolled,
             onSearch = { nav.tab("browse") },
             onDownloads = { nav.downloads() },
+            onTv = { nav.tv() },
         )
     }
 }
 
 @Composable
-private fun TopBar(title: String, solid: Boolean, onSearch: () -> Unit, onDownloads: () -> Unit) {
+private fun TopBar(title: String, solid: Boolean, onSearch: () -> Unit, onDownloads: () -> Unit, onTv: () -> Unit) {
     val bg by animateColorAsState(if (solid) Brand.Background.copy(alpha = 0.94f) else Color.Transparent, label = "bar")
     Row(
         Modifier
@@ -291,6 +293,9 @@ private fun TopBar(title: String, solid: Boolean, onSearch: () -> Unit, onDownlo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GradientText(title, fontSize = 24.sp, modifier = Modifier.weight(1f), maxLines = 1)
+        IconButton(onClick = onTv) {
+            Icon(Icons.Rounded.LiveTv, "TV", tint = Color.White)
+        }
         IconButton(onClick = onDownloads) {
             Icon(Icons.Rounded.DownloadForOffline, "Downloads", tint = Color.White)
         }
