@@ -7,6 +7,16 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Find the scenes in a long video
+- In a video's **Parts** tab, **Find the scenes for me** looks through it
+  and fills in where each scene starts and ends. It reads only the key
+  frames and the sound, so even a long movie takes a minute or two.
+- It looks for a change of picture (room, lighting, people) that stands out
+  from the usual camera cuts, and for the black screens and silence that
+  usually come between scenes. Breaks it is less sure of are marked
+  "Maybe", so you know which to check. Nothing is made until you check them
+  and press **Make parts**.
+
 ### Several scenes inside one file
 - A long video (a compilation, or a full movie) can now be split into
   parts: open the scene, go to the new **Parts** tab, and mark where each

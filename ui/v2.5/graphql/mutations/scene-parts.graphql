@@ -12,3 +12,7 @@ mutation SceneSetPart($id: ID!, $start: Float, $end: Float) {
     }
   }
 }
+
+mutation SceneFindParts($id: ID!) {
+  sceneFindParts(id: $id)
+}

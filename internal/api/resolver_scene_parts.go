@@ -112,3 +112,35 @@ func (r *mutationResolver) SceneSetPart(ctx context.Context, id string, start *f
 	})
 	return s, err
 }
+
+func (r *mutationResolver) SceneFindParts(ctx context.Context, id string) (string, error) {
+	sceneID, err := r.visibleScene(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	jobID, err := manager.StartFindParts(ctx, sceneID)
+	if err != nil {
+		return "", err
+	}
+	return strconv.Itoa(jobID), nil
+}
+
+func (r *queryResolver) ScenePartSuggestions(ctx context.Context, id string) (*ScenePartFinding, error) {
+	sceneID, err := strconv.Atoi(id)
+	if err != nil {
+		return nil, fmt.Errorf("converting id: %w", err)
+	}
+	f := manager.PartFindingFor(sceneID)
+	if f == nil {
+		return nil, nil
+	}
+	ret := &ScenePartFinding{Status: f.Status, Progress: f.Progress, Parts: []*ScenePartSuggestion{}}
+	if f.Error != "" {
+		e := f.Error
+		ret.Error = &e
+	}
+	for _, p := range f.Parts {
+		ret.Parts = append(ret.Parts, &ScenePartSuggestion{Start: p.Start, End: p.End, Sure: p.Sure})
+	}
+	return ret, nil
+}
