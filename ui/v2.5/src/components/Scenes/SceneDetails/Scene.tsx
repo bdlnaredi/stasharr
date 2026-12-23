@@ -65,6 +65,7 @@ import { SceneReelsPanel } from "src/components/Stasharr/SceneReelsPanel";
 import { PlaylistButtons } from "src/components/Stasharr/PlaylistButtons";
 import { SimilarScenesPanel } from "src/components/Stasharr/SimilarScenesPanel";
 import { ScenePartsPanel } from "src/components/Stasharr/ScenePartsPanel";
+import { SceneDownloadsButton } from "src/components/Stasharr/SceneDownloadsButton";
 
 const SubmitStashBoxDraft = lazyComponent(
   () => import("src/components/Dialogs/SubmitDraft")
@@ -198,7 +199,7 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
   const Toast = useToast();
   const intl = useIntl();
   const history = useHistory();
-  const { isEditor, isAdmin, canViewReels } = useCurrentUser();
+  const { isEditor, isAdmin, canViewReels, canDownload } = useCurrentUser();
   const [generateReels] = GQL.useGenerateReelsMutation();
   const [renameScenes] = GQL.useRenameScenesMutation();
 
@@ -829,6 +830,11 @@ const ScenePage: React.FC<IProps> = PatchComponent("ScenePage", (props) => {
                 />
               </span>
               <PlaylistButtons sceneID={scene.id} />
+              {canDownload && (
+                <span>
+                  <SceneDownloadsButton scene={scene} />
+                </span>
+              )}
               {isEditor && (
                 <span>
                   <OrganizedButton
