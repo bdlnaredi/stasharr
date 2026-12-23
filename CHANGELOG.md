@@ -7,6 +7,11 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Fix
+- Downloading a scene's previews failed with "Could not download (405)":
+  the server refused the check made before each download. It answers it
+  now, and the button downloads anyway if a proxy refuses the check.
+
 ### Download a scene's previews
 - A new download button on the scene page (next to the playlist buttons)
   downloads the scene's generated files: the video preview (MP4), the

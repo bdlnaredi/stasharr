@@ -47,7 +47,9 @@ export const SceneDownloadsButton: React.FC<{
       // check it is there first (and make the GIF), so a missing file shows
       // a message instead of downloading an error page
       const res = await fetch(url, { method: "HEAD", credentials: "include" });
-      if (!res.ok) {
+      // a server or proxy that does not answer checks: just download
+      const unchecked = res.status === 405 || res.status === 501;
+      if (!res.ok && !unchecked) {
         const msg =
           res.status === 404
             ? kind === "cover"
