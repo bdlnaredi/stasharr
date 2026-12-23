@@ -5,6 +5,17 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Download a scene's previews
+- A new download button on the scene page (next to the playlist buttons)
+  downloads the scene's generated files: the video preview (MP4), the
+  preview as a GIF, the animated preview (WebP), the thumbnail sheet and
+  the cover. Files are named after the scene.
+- The GIF is made from the video preview the first time it is asked for
+  (480 pixels wide, 12 frames a second) and kept until the preview is made
+  again.
+- Only accounts whose tier allows downloads see the button. If a file has
+  not been generated yet, it says so instead of downloading.
+
 ### TV
 - New **TV** page on the website (in the menu) and in the Android app
   (on the home screen and the You page): endless channels that are on

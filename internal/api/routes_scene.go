@@ -80,6 +80,8 @@ func (rs sceneRoutes) Routes() chi.Router {
 		r.Get("/frame/{sec}", rs.Frame)
 		r.Get("/preview", rs.Preview)
 		r.Get("/webp", rs.Webp)
+		// Stasharr: download the generated files
+		r.Get("/download/{kind}", rs.Download)
 		r.Get("/vtt/chapter", rs.VttChapter)
 		r.Get("/vtt/thumbs", rs.VttThumbs)
 		r.Get("/vtt/sprite", rs.VttSprite)
