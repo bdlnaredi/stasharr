@@ -1,0 +1,4 @@
+# Stasharr: a ZIP of a studio's generated previews
+mutation StudioPreviewsZipStart($input: StudioPreviewsInput!) {
+  studioPreviewsZipStart(input: $input)
+}

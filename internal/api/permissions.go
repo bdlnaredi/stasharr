@@ -65,6 +65,8 @@ var viewerMutations = map[string]bool{
 	"siteAddComment":         true,
 	"siteDeleteComment":      true,
 	"markFavoriteAlertsSeen": true,
+	// checks the account may download
+	"studioPreviewsZipStart": true,
 }
 
 // Mutations a profile may not run: they belong to the main account.

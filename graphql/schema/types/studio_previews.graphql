@@ -1,0 +1,39 @@
+"Stasharr: what goes in a studio's previews ZIP"
+input StudioPreviewsInput {
+  studio_id: ID!
+  "Thumbnail sheets"
+  sprites: Boolean!
+  "Video previews (MP4)"
+  videos: Boolean!
+  "Animated previews (WebP)"
+  webps: Boolean!
+  "GIFs made from the video previews"
+  gifs: Boolean!
+  "Include the scenes of its sub-studios (default true)"
+  sub_studios: Boolean
+}
+
+"How packing a studio's previews ZIP is going"
+type PreviewZipState {
+  "running, done or failed"
+  status: String!
+  done: Int!
+  total: Int!
+  files: Int!
+  missing: Int!
+  "Size in bytes"
+  size: Float!
+  error: String
+  "Where to download it, when done"
+  url: String
+}
+
+extend type Query {
+  "The latest previews ZIP of a studio for this account, if any"
+  studioPreviewsZip(studio_id: ID!): PreviewZipState
+}
+
+extend type Mutation {
+  "Packs a studio's generated previews into one ZIP in the background. Needs downloads allowed for the account."
+  studioPreviewsZipStart(input: StudioPreviewsInput!): ID!
+}

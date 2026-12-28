@@ -5,6 +5,19 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Download all of a studio's previews
+- A new download button next to a studio's name packs the generated
+  previews of all its scenes into one ZIP: thumbnail sheets, video
+  previews (MP4), GIFs and animated previews (WebP), each in its own
+  folder, named after the scenes. Tick what you want and whether to
+  include sub-studios.
+- It is packed in the background (it shows in Tasks), so a big studio
+  doesn't hold up the page; GIFs not made yet are made as it goes. When it
+  is ready, a Download ZIP button appears, and the ZIP is kept for a day.
+- Scenes whose previews haven't been generated yet are listed in a file in
+  the ZIP. Only accounts whose tier allows downloads see the button, and
+  each account gets only the scenes it may see.
+
 ### Fix
 - Downloading a scene's previews failed with "Could not download (405)":
   the server refused the check made before each download. It answers it
