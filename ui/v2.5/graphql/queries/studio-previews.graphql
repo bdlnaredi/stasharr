@@ -1,0 +1,13 @@
+# Stasharr: a ZIP of a studio's generated previews
+query StudioPreviewsZip($studio_id: ID!) {
+  studioPreviewsZip(studio_id: $studio_id) {
+    status
+    done
+    total
+    files
+    missing
+    size
+    error
+    url
+  }
+}

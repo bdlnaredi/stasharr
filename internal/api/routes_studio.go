@@ -30,6 +30,9 @@ func (rs studioRoutes) Routes() chi.Router {
 	r.Route("/{studioId}", func(r chi.Router) {
 		r.Use(rs.StudioCtx)
 		r.Get("/image", rs.Image)
+		// Stasharr: a ZIP of the studio's generated previews
+		r.Get("/previews.zip", rs.PreviewsZip)
+		r.Head("/previews.zip", rs.PreviewsZip)
 	})
 
 	return r

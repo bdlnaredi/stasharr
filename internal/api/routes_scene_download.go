@@ -11,9 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/go-chi/chi/v5"
 
@@ -24,25 +22,13 @@ import (
 	"github.com/stashapp/stash/pkg/models"
 )
 
-// one GIF is made at a time for each scene
-var gifLocks sync.Map
-
 // downloadName is a safe file name for a scene's download.
 func downloadName(s *models.Scene, what, ext string) string {
 	name := strings.TrimSpace(s.GetTitle())
 	if name == "" {
 		name = fmt.Sprintf("scene %d", s.ID)
 	}
-	name = strings.Map(func(r rune) rune {
-		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {
-			return '_'
-		}
-		return r
-	}, name)
-	if len([]rune(name)) > 120 {
-		name = string([]rune(name)[:120])
-	}
-	return fmt.Sprintf("%s - %s%s", name, what, ext)
+	return fmt.Sprintf("%s - %s%s", manager.SafeFileName(name), what, ext)
 }
 
 func setDownloadName(w http.ResponseWriter, name string) {
@@ -81,7 +67,7 @@ func (rs sceneRoutes) Download(w http.ResponseWriter, r *http.Request) {
 	case "sprite":
 		serve(paths.GetSpriteImageFilePath(hash), "thumbnails", ".jpg")
 	case "gif":
-		path, err := previewGIF(r.Context(), paths.GetVideoPreviewPath(hash))
+		path, err := manager.PreviewGIF(r.Context(), paths.GetVideoPreviewPath(hash))
 		if errors.Is(err, os.ErrNotExist) {
 			http.Error(w, "make the video preview first: the GIF is made from it", http.StatusNotFound)
 			return
@@ -122,49 +108,4 @@ func (rs sceneRoutes) Download(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "unknown download", http.StatusNotFound)
 	}
-}
-
-// previewGIF makes a GIF of a scene's video preview, next to it, and keeps
-// it until the preview changes.
-func previewGIF(ctx context.Context, preview string) (string, error) {
-	src, err := os.Stat(preview)
-	if err != nil {
-		return "", err
-	}
-	out := strings.TrimSuffix(preview, filepath.Ext(preview)) + ".gif"
-	if st, err := os.Stat(out); err == nil && !st.ModTime().Before(src.ModTime()) && st.Size() > 0 {
-		return out, nil
-	}
-
-	lock, _ := gifLocks.LoadOrStore(out, &sync.Mutex{})
-	mu := lock.(*sync.Mutex)
-	mu.Lock()
-	defer mu.Unlock()
-	// made while waiting
-	if st, err := os.Stat(out); err == nil && !st.ModTime().Before(src.ModTime()) && st.Size() > 0 {
-		return out, nil
-	}
-
-	ff := manager.GetInstance().FFMpeg
-	if ff == nil {
-		return "", errors.New("ffmpeg not available")
-	}
-	tmp := out + ".tmp.gif"
-	// a palette made from the preview itself keeps the colours right
-	args := []string{
-		"-hide_banner", "-nostats", "-v", "error", "-y",
-		"-i", preview,
-		"-vf", "fps=12,scale='min(480,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
-		"-loop", "0",
-		tmp,
-	}
-	cmd := ff.Command(context.WithoutCancel(ctx), args)
-	if msg, err := cmd.CombinedOutput(); err != nil {
-		_ = os.Remove(tmp)
-		return "", fmt.Errorf("%w: %s", err, strings.TrimSpace(string(msg)))
-	}
-	if err := os.Rename(tmp, out); err != nil {
-		return "", err
-	}
-	return out, nil
 }

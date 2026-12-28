@@ -44,6 +44,8 @@ import {
 import { DetailTitle } from "src/components/Shared/DetailsPage/DetailTitle";
 import { ExpandCollapseButton } from "src/components/Shared/CollapseButton";
 import { FavoriteIcon } from "src/components/Shared/FavoriteIcon";
+import { StudioPreviewsButton } from "src/components/Stasharr/StudioPreviewsButton";
+import { useCurrentUser } from "src/components/Stasharr/CurrentUser";
 import { ExternalLinkButtons } from "src/components/Shared/ExternalLinksButton";
 import { AliasList } from "src/components/Shared/DetailsPage/AliasList";
 import { HeaderImage } from "src/components/Shared/DetailsPage/HeaderImage";
@@ -267,6 +269,7 @@ const StudioPage: React.FC<IProps> = PatchComponent(
     const history = useHistory();
     const Toast = useToast();
     const intl = useIntl();
+    const { canDownload } = useCurrentUser();
 
     // Configuration settings
     const { configuration } = useConfigurationContext();
@@ -500,6 +503,11 @@ const StudioPage: React.FC<IProps> = PatchComponent(
                       onClick={onOrganizedClick}
                     />
                     <ExternalLinkButtons urls={studio.urls} />
+                    {canDownload && (
+                      <StudioPreviewsButton
+                        studio={{ id: studio.id, name: studio.name ?? "" }}
+                      />
+                    )}
                   </span>
                 </DetailTitle>
 
