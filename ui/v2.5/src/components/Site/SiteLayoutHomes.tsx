@@ -827,3 +827,163 @@ export const SwipeDeck: React.FC = () => {
     </section>
   );
 };
+
+// ---------------------------------------------------------------- Orbit
+// The featured scenes stand round a slowly turning ring. The one at the
+// front plays its preview; the others go round behind it with their
+// pictures, always facing the viewer.
+
+const ORBIT_MAX = 12;
+
+export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
+  const history = useHistory();
+  const list = scenes.slice(0, ORBIT_MAX);
+  const n = list.length;
+  // turns keep counting up, so going from the last back to the first
+  // carries on round instead of spinning back
+  const [step, setStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [videoOk, setVideoOk] = useState(true);
+  const [cardW, setCardW] = useState(400);
+  const stage = useRef<HTMLDivElement>(null);
+  const drag = useRef<number | null>(null);
+
+  // the ring's size follows the cards' size
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => {
+      const c = el.querySelector(".site-orbit-card") as HTMLElement | null;
+      if (c && c.offsetWidth) setCardW(c.offsetWidth);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [n]);
+
+  useEffect(() => {
+    if (n < 2 || paused) return;
+    const timer = window.setTimeout(() => setStep((s) => s + 1), 7000);
+    return () => window.clearTimeout(timer);
+  }, [step, paused, n]);
+
+  useEffect(() => {
+    setVideoOk(true);
+  }, [step]);
+
+  if (n === 0) return null;
+  const index = ((step % n) + n) % n;
+  const current = list[index];
+  const angle = 360 / n;
+  // far enough out that neighbouring cards don't touch
+  const radius = n < 3 ? cardW * 0.7 : Math.round(cardW / 2 / Math.tan(Math.PI / n) + cardW * 0.35);
+  const go = (d: number) => setStep((s) => s + d);
+  const pick = (i: number) => {
+    let d = (((i - index) % n) + n) % n;
+    if (d > n / 2) d -= n;
+    setStep((s) => s + d);
+  };
+
+  return (
+    <section
+      className="site-orbit"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") go(-1);
+        else if (e.key === "ArrowRight") go(1);
+      }}
+    >
+      <div
+        className="site-orbit-glow"
+        style={current.paths.screenshot ? { backgroundImage: `url("${current.paths.screenshot}")` } : undefined}
+      />
+      <div
+        ref={stage}
+        className="site-orbit-stage"
+        onPointerDown={(e) => {
+          drag.current = e.clientX;
+        }}
+        onPointerUp={(e) => {
+          if (drag.current === null) return;
+          const dx = e.clientX - drag.current;
+          drag.current = null;
+          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+      >
+        <div className="site-orbit-tilt">
+          <div
+            className="site-orbit-ring"
+            style={{ transform: `translateZ(${-radius}px) rotateY(${-step * angle}deg)` }}
+          >
+            {list.map((s, i) => {
+              // where the card is now, from the front (0) round to the back (180)
+              const rel = ((((i - step) * angle) % 360) + 540) % 360 - 180;
+              const front = i === index;
+              const depth = (Math.cos((rel * Math.PI) / 180) + 1) / 2; // 1 front, 0 back
+              return (
+                <button
+                  type="button"
+                  key={s.id}
+                  className={`site-orbit-card ${front ? "front" : ""}`}
+                  style={{
+                    // out to the ring, then turned back to face the viewer
+                    transform: `rotateY(${i * angle}deg) translateZ(${radius}px) rotateY(${(step - i) * angle}deg) scale(${front ? 1.12 : 1})`,
+                    filter: front ? undefined : `brightness(${(0.3 + depth * 0.45).toFixed(2)}) saturate(${(0.6 + depth * 0.3).toFixed(2)})`,
+                  }}
+                  aria-label={sceneTitle(s)}
+                  onClick={() => (front ? history.push(`/site/scene/${s.id}`) : pick(i))}
+                >
+                  {s.paths.screenshot && <img src={s.paths.screenshot} alt="" draggable={false} />}
+                  {front && s.paths.preview && videoOk && (
+                    <video
+                      key={s.id}
+                      src={s.paths.preview}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      onError={() => setVideoOk(false)}
+                    />
+                  )}
+                  {front && <span className="site-orbit-play" aria-hidden="true">▶</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {n > 1 && (
+          <>
+            <button type="button" className="site-orbit-arrow prev" onClick={() => go(-1)} aria-label={t("Previous")}>
+              ‹
+            </button>
+            <button type="button" className="site-orbit-arrow next" onClick={() => go(1)} aria-label={t("Next")}>
+              ›
+            </button>
+          </>
+        )}
+      </div>
+      <div className="site-orbit-floor" />
+      <div className="site-orbit-info">
+        <parts.Text scene={current} />
+      </div>
+      {n > 1 && (
+        <div className="site-orbit-dots">
+          {list.map((s, i) => (
+            <button
+              type="button"
+              key={s.id}
+              className={i === index ? "active" : ""}
+              onClick={() => pick(i)}
+              aria-label={t("Show {title}", { title: sceneTitle(s) })}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

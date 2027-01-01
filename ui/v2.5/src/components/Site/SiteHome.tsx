@@ -27,6 +27,7 @@ import {
   IHeroParts,
   ImmersiveHero,
   MosaicHome,
+  OrbitHero,
   ShowcaseHero,
   SpotlightHome,
   SwipeDeck,
@@ -524,6 +525,15 @@ export const SiteHome: React.FC = () => {
       return (
         <div className="site-home">
           <ShowcaseHero scenes={heroScenes} parts={heroParts} />
+          <Ticker />
+          {promo}
+          {rowList}
+        </div>
+      );
+    case "orbit":
+      return (
+        <div className="site-home">
+          <OrbitHero scenes={heroScenes} parts={heroParts} />
           <Ticker />
           {promo}
           {rowList}

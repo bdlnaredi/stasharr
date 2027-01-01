@@ -204,7 +204,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, onSeeAll: (() ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (lay.id) {
-            "classic", "bento", "showcase", "immersive", "swipe" -> {
+            "classic", "bento", "showcase", "orbit", "immersive", "swipe" -> {
                 Box(
                     Modifier
                         .width(4.dp)

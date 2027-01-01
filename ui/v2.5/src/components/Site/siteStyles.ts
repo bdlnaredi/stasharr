@@ -144,6 +144,25 @@ export const siteLayouts: ISiteLayout[] = [
     ],
   },
   {
+    id: "orbit",
+    name: "Orbit",
+    description:
+      "The featured scenes stand round a slowly turning 3D ring: the one at the front plays its preview while the rest go round behind it with their pictures. Drag or swipe to turn it.",
+    nav: "top",
+    sketch: [
+      [0, 0, 100, 8],
+      [8, 20, 16, 14],
+      [76, 20, 16, 14],
+      [30, 14, 14, 11],
+      [56, 14, 14, 11],
+      [26, 26, 48, 30],
+      [32, 60, 36, 7],
+      [4, 76, 28, 18],
+      [36, 76, 28, 18],
+      [68, 76, 28, 18],
+    ],
+  },
+  {
     id: "spotlight",
     name: "Spotlight",
     description:

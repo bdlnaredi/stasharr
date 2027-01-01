@@ -35,6 +35,7 @@ object AppLayouts {
         AppLayout("mosaic", "Mosaic", "A masonry wall of scenes and pornstars, with category chips.", corner = 16.dp, infoInside = true),
         AppLayout("spotlight", "Spotlight", "A big chosen scene with a numbered top-10 list under it; lists become numbered.", corner = 8.dp),
         AppLayout("showcase", "Showcase", "A 3D cover-flow of featured scenes; cards lean in when pressed.", corner = 18.dp),
+        AppLayout("orbit", "Orbit", "The featured scenes turn round a 3D ring; on the phone, a cover-flow of them.", corner = 18.dp),
         AppLayout("immersive", "Immersive", "The featured scene fills the screen with frosted panels over it.", corner = 18.dp, glass = true),
         AppLayout("editorial", "Editorial", "A magazine: cover story, “In this issue”, serif headlines, black-and-white portraits.", corner = 0.dp, serif = true, grayPortraits = true),
         AppLayout("brutal", "Brutal", "Thick borders, hard shadows, giant capitals and a scrolling marquee.", corner = 0.dp, hard = true, caps = true),

@@ -5,6 +5,17 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### New website layout: Orbit
+- The featured scenes stand round a slowly turning 3D ring at the top of
+  the home page. The scene at the front plays its live preview, with its
+  title and details below; the others go round behind it showing their
+  pictures, always facing you.
+- It turns on its own every few seconds and stops while you point at it.
+  Drag or swipe it, use the arrows or the arrow keys, or click a scene to
+  bring it to the front; click the front one to open it.
+- Choose it in Site settings like the other layouts (viewers can pick it
+  too, where allowed). The Android app shows its cover-flow for Orbit.
+
 ### Download all of a studio's previews
 - A new download button next to a studio's name packs the generated
   previews of all its scenes into one ZIP: thumbnail sheets, video
