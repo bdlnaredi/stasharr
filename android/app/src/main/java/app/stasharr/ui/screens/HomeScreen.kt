@@ -174,7 +174,7 @@ fun HomeScreen() {
                             layout == "bento" -> BentoTop(data)
                             layout == "mosaic" -> MosaicTop(data.categories, data.recent.size)
                             layout == "spotlight" -> SpotlightTop(data)
-                            layout == "showcase" -> ShowcaseTop(data.hero)
+                            layout == "showcase" || layout == "orbit" -> ShowcaseTop(data.hero)
                             layout == "immersive" -> ImmersiveTop(data.hero)
                             layout == "editorial" -> EditorialTop(data)
                             layout == "brutal" -> BrutalTop(data)

@@ -228,7 +228,7 @@ fun StoreHome() {
                             "bento" -> BentoTop(home)
                             "mosaic" -> MosaicTop(home.categories, home.recent.size)
                             "spotlight" -> SpotlightTop(home)
-                            "showcase" -> ShowcaseTop(home.hero)
+                            "showcase", "orbit" -> ShowcaseTop(home.hero)
                             "immersive" -> ImmersiveTop(home.hero)
                             "editorial" -> EditorialTop(home)
                             "brutal" -> BrutalTop(home)
