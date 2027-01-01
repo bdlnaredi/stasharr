@@ -31,25 +31,31 @@ import {
   ShowcaseHero,
   SpotlightHome,
   SwipeDeck,
+  FeaturedVideo,
+  IHeroSlideProps,
+  useRotation,
 } from "./SiteLayoutHomes";
 import { LikeButton } from "./SiteWidgets";
 import { t } from "./i18n";
 
 // ---------------------------------------------------------------- hero
 
-const HeroSlide: React.FC<{ scene: SiteScene; active: boolean }> = ({ scene, active }) => {
+const HeroSlide: React.FC<IHeroSlideProps> = ({ scene, active, onEnded, onFailed }) => {
   const [videoOk, setVideoOk] = useState(true);
+  useEffect(() => {
+    if (active) setVideoOk(true);
+  }, [active]);
   return (
     <div className={`site-hero-slide ${active ? "active" : ""}`}>
       {scene.paths.screenshot && <img src={scene.paths.screenshot} alt="" />}
       {active && scene.paths.preview && videoOk && (
-        <video
+        <FeaturedVideo
           src={scene.paths.preview}
-          autoPlay
-          muted
-          loop
-          playsInline
-          onError={() => setVideoOk(false)}
+          onEnded={onEnded}
+          onFailed={() => {
+            setVideoOk(false);
+            onFailed?.();
+          }}
         />
       )}
     </div>
@@ -115,15 +121,8 @@ const HeroText: React.FC<{ scene: SiteScene }> = ({ scene }) => {
 };
 
 const Hero: React.FC<{ scenes: SiteScene[]; style: ISiteStyle }> = ({ scenes, style }) => {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const count = scenes.length;
-
-  useEffect(() => {
-    if (count < 2 || paused) return;
-    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % count), 8000);
-    return () => window.clearTimeout(timer);
-  }, [index, count, paused]);
+  const { index, setIndex, setPaused, ended, failed } = useRotation(count, (i) => !!scenes[i]?.paths.preview);
 
   if (count === 0) return null;
   const current = scenes[Math.min(index, count - 1)];
@@ -137,7 +136,7 @@ const Hero: React.FC<{ scenes: SiteScene[]; style: ISiteStyle }> = ({ scenes, st
     >
       <div className="site-hero-stage">
         {scenes.map((s, i) => (
-          <HeroSlide key={s.id} scene={s} active={i === index} />
+          <HeroSlide key={s.id} scene={s} active={i === index} onEnded={ended} onFailed={failed} />
         ))}
         <div className="site-hero-shade" />
         <HeroText scene={current} />
@@ -477,12 +476,13 @@ const heroParts: IHeroParts = { Slide: HeroSlide, Text: HeroText };
 export const SiteHome: React.FC = () => {
   const { config, style, layout } = useSite();
   const featured = GQL.useSiteSceneListQuery({
-    variables: { kind: GQL.SiteSceneKind.Featured, per_page: 7 },
+    // a few extra, as scenes without a picture are left out
+    variables: { kind: GQL.SiteSceneKind.Featured, per_page: Math.min(120, (config.featured_count || 10) + 4) },
     fetchPolicy: "cache-and-network",
   });
   const heroScenes = useMemo(
-    () => (featured.data?.siteScenes.scenes ?? []).filter((s) => s.paths.screenshot).slice(0, 6),
-    [featured.data]
+    () => (featured.data?.siteScenes.scenes ?? []).filter((s) => s.paths.screenshot).slice(0, config.featured_count || 10),
+    [featured.data, config.featured_count]
   );
 
   if (featured.loading && !featured.data) return <Loading />;

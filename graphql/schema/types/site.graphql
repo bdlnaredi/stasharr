@@ -23,7 +23,7 @@ type SiteConfig {
   audience: String!
   "The look: velvet, neon, crimson, blush or onyx"
   style: String!
-  "Where things sit: classic, bento, mosaic, spotlight, showcase, immersive, editorial, brutal or swipe"
+  "Where things sit: classic, bento, mosaic, spotlight, showcase, orbit, immersive, editorial, brutal or swipe"
   layout: String!
   name: String!
   tagline: String!
@@ -31,6 +31,8 @@ type SiteConfig {
   featured: String!
   "With featured = tag, the tag whose scenes are featured"
   featured_tag: Tag
+  "How many scenes the featured banner goes through"
+  featured_count: Int!
   "FEMALE shows only women on the models pages; ALL shows everyone"
   models_gender: String!
   "Whether the current user is sent to the site"
@@ -146,6 +148,7 @@ input SiteConfigInput {
   tagline: String
   featured: String
   featured_tag_id: ID
+  featured_count: Int
   models_gender: String
 }
 

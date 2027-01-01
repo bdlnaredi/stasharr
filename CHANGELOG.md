@@ -7,6 +7,17 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Featured banner
+- Site settings has a new **Featured scenes** setting: how many scenes the
+  featured banner goes through (1 to 30, 10 by default; it was 6).
+- Each featured scene now stays until its whole preview has played, then
+  the next one comes on, in every layout. A scene without a preview (or
+  one whose preview can't play) stays 8 seconds. Pointing at the banner
+  keeps the current scene and plays its preview again.
+- Orbit: the ring is much wider on computers, holds all the featured
+  scenes, and turns on one fixed path: the scenes going round the back are
+  seen from behind, mirrored, like a real carousel.
+
 ### New website layout: Orbit
 - The featured scenes stand round a slowly turning 3D ring at the top of
   the home page. The scene at the front plays its live preview, with its

@@ -9,10 +9,50 @@ import { useSite } from "./SiteContext";
 import { count, t, views } from "./i18n";
 
 // The banner pieces are shared with Classic.
+export interface IHeroSlideProps {
+  scene: SiteScene;
+  active: boolean;
+  // the preview has played to the end: time for the next scene
+  onEnded?: (e: React.SyntheticEvent<HTMLVideoElement>) => void;
+  // the preview cannot play
+  onFailed?: () => void;
+}
+
 export interface IHeroParts {
-  Slide: React.FC<{ scene: SiteScene; active: boolean }>;
+  Slide: React.FC<IHeroSlideProps>;
   Text: React.FC<{ scene: SiteScene }>;
 }
+
+// A featured scene's preview. With onEnded it plays once through and
+// says when it is done; a preview that won't load, or doesn't start
+// playing within a few seconds, counts as failed so the banner moves on.
+export const FeaturedVideo: React.FC<{
+  src: string;
+  onEnded?: (e: React.SyntheticEvent<HTMLVideoElement>) => void;
+  onFailed?: () => void;
+}> = ({ src, onEnded, onFailed }) => {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const v = ref.current;
+      if (v && v.currentTime === 0 && v.paused) onFailed?.();
+    }, 7000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      autoPlay
+      muted
+      loop={!onEnded}
+      playsInline
+      onEnded={onEnded}
+      onError={() => onFailed?.()}
+    />
+  );
+};
 
 const femaleOnly = (cfg: GQL.SiteConfigDataFragment) => cfg.models_gender === "FEMALE";
 
@@ -29,15 +69,43 @@ function starring(s: SiteScene, max = 2): string {
 }
 
 // Moves to the next banner every 8 seconds unless paused.
-function useRotation(total: number) {
+// Which featured scene is on. Each stays until its whole preview has
+// played, then the next comes on; one with no preview (or one that cannot
+// play) stays 8 seconds. Pointed at, the banner stays and the preview
+// plays again from the start.
+export function useRotation(total: number, hasPreview?: (i: number) => boolean) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const idx = total ? Math.min(index, total - 1) : 0;
+  const waits = !!hasPreview && hasPreview(idx) && !failed;
+
+  useEffect(() => {
+    setFailed(false);
+  }, [index]);
+
   useEffect(() => {
     if (total < 2 || paused) return;
-    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % total), 8000);
+    // with a preview, it moves on when the preview ends; this long wait is
+    // only in case it never does
+    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % total), waits ? 180000 : 8000);
     return () => window.clearTimeout(timer);
-  }, [index, total, paused]);
-  return { index: total ? Math.min(index, total - 1) : 0, setIndex, paused, setPaused };
+  }, [index, total, paused, waits]);
+
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const ended = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    if (pausedRef.current || total < 2) {
+      const v = e.currentTarget;
+      v.currentTime = 0;
+      v.play().catch(() => {});
+      return;
+    }
+    setIndex((i) => (i + 1) % total);
+  };
+  const fail = () => setFailed(true);
+
+  return { index: idx, setIndex, paused, setPaused, ended, failed: fail };
 }
 
 // ---------------------------------------------------------------- Bento
@@ -62,7 +130,7 @@ const BentoScene: React.FC<{ scene?: SiteScene; label: string; className: string
 
 export const BentoGrid: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
   const { config } = useSite();
-  const { index, setPaused } = useRotation(scenes.length);
+  const { index, setPaused, ended, failed } = useRotation(scenes.length, (i) => !!scenes[i]?.paths.preview);
   const trending = GQL.useSiteSceneListQuery({ variables: { kind: GQL.SiteSceneKind.Trending, per_page: 1 } });
   const top = GQL.useSiteSceneListQuery({ variables: { kind: GQL.SiteSceneKind.TopRated, per_page: 3 } });
   const latest = GQL.useSiteScenesQuery({
@@ -98,7 +166,7 @@ export const BentoGrid: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = (
         onMouseLeave={() => setPaused(false)}
       >
         {scenes.map((s, i) => (
-          <parts.Slide key={s.id} scene={s} active={i === index} />
+          <parts.Slide key={s.id} scene={s} active={i === index} onEnded={ended} onFailed={failed} />
         ))}
         {current && <parts.Text scene={current} />}
       </div>
@@ -240,7 +308,7 @@ export const SpotlightHome: React.FC<{ fallback: SiteScene[]; parts: IHeroParts 
 // ---------------------------------------------------------------- Immersive
 
 export const ImmersiveHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
-  const { index, setIndex, setPaused } = useRotation(scenes.length);
+  const { index, setIndex, setPaused, ended, failed } = useRotation(scenes.length, (i) => !!scenes[i]?.paths.preview);
   if (scenes.length === 0) return null;
   return (
     <section
@@ -249,7 +317,7 @@ export const ImmersiveHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }>
       onMouseLeave={() => setPaused(false)}
     >
       {scenes.map((s, i) => (
-        <parts.Slide key={s.id} scene={s} active={i === index} />
+        <parts.Slide key={s.id} scene={s} active={i === index} onEnded={ended} onFailed={failed} />
       ))}
       <div className="site-hero-shade" />
       <parts.Text scene={scenes[index]} />
@@ -366,9 +434,10 @@ export const MosaicHome: React.FC<{ promo: React.ReactNode }> = ({ promo }) => {
 export const ShowcaseHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
   const history = useHistory();
   const n = scenes.length;
-  const { index, setIndex, setPaused } = useRotation(n);
+  const { index, setIndex, setPaused, ended, failed } = useRotation(n, (i) => !!scenes[i]?.paths.preview);
   const touch = useRef<number | null>(null);
   const [videoOk, setVideoOk] = useState(true);
+  useEffect(() => setVideoOk(true), [index]);
   if (n === 0) return null;
   const current = scenes[index];
   const go = (d: number) => setIndex((index + d + n) % n);
@@ -414,14 +483,14 @@ export const ShowcaseHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> 
             >
               {s.paths.screenshot && <img src={s.paths.screenshot} alt="" />}
               {o === 0 && s.paths.preview && videoOk && (
-                <video
+                <FeaturedVideo
                   key={s.id}
                   src={s.paths.preview}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  onError={() => setVideoOk(false)}
+                  onEnded={ended}
+                  onFailed={() => {
+                    setVideoOk(false);
+                    failed();
+                  }}
                 />
               )}
             </button>
@@ -550,7 +619,7 @@ export const EditorialHome: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }>
 
 export const BrutalHome: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
   const history = useHistory();
-  const { index, setIndex, setPaused } = useRotation(scenes.length);
+  const { index, setIndex, setPaused, ended, failed } = useRotation(scenes.length, (i) => !!scenes[i]?.paths.preview);
   const latest = GQL.useSiteScenesQuery({
     variables: { filter: { sort: "created_at", direction: GQL.SortDirectionEnum.Desc, per_page: 12 } },
     fetchPolicy: "cache-and-network",
@@ -579,7 +648,7 @@ export const BrutalHome: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = 
         </div>
         <Link to={`/site/scene/${s.id}`} className="site-brutal-pic">
           {scenes.map((x, i) => (
-            <parts.Slide key={x.id} scene={x} active={i === index} />
+            <parts.Slide key={x.id} scene={x} active={i === index} onEnded={ended} onFailed={failed} />
           ))}
           {badge && <span className="site-brutal-sticker site-brutal-sticker-2">{badge}</span>}
           {s.files[0]?.duration ? <span className="site-brutal-sticker site-brutal-sticker-3">{formatTime(s.files[0].duration)}</span> : null}
@@ -829,15 +898,13 @@ export const SwipeDeck: React.FC = () => {
 };
 
 // ---------------------------------------------------------------- Orbit
-// The featured scenes stand round a slowly turning ring. The one at the
-// front plays its preview; the others go round behind it with their
-// pictures, always facing the viewer.
-
-const ORBIT_MAX = 12;
+// The featured scenes stand round a slowly turning ring, like a carousel
+// on one fixed path: the one at the front plays its whole preview, and the
+// ones going round the back are seen from behind, mirrored.
 
 export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = ({ scenes, parts }) => {
   const history = useHistory();
-  const list = scenes.slice(0, ORBIT_MAX);
+  const list = scenes;
   const n = list.length;
   // turns keep counting up, so going from the last back to the first
   // carries on round instead of spinning back
@@ -845,6 +912,8 @@ export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = (
   const [paused, setPaused] = useState(false);
   const [videoOk, setVideoOk] = useState(true);
   const [cardW, setCardW] = useState(400);
+  const [stageW, setStageW] = useState(1200);
+  const [failed, setFailed] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
 
@@ -855,6 +924,7 @@ export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = (
     const measure = () => {
       const c = el.querySelector(".site-orbit-card") as HTMLElement | null;
       if (c && c.offsetWidth) setCardW(c.offsetWidth);
+      if (el.offsetWidth) setStageW(el.offsetWidth);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -862,22 +932,31 @@ export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = (
     return () => ro.disconnect();
   }, [n]);
 
+  const index = n ? ((step % n) + n) % n : 0;
+  // the front scene moves on when its preview has played to the end; one
+  // without a preview (or whose preview can't play) stays 8 seconds
+  const waits = !!list[index]?.paths.preview && videoOk && !failed;
   useEffect(() => {
     if (n < 2 || paused) return;
-    const timer = window.setTimeout(() => setStep((s) => s + 1), 7000);
+    const timer = window.setTimeout(() => setStep((s) => s + 1), waits ? 180000 : 8000);
     return () => window.clearTimeout(timer);
-  }, [step, paused, n]);
+  }, [step, paused, n, waits]);
 
   useEffect(() => {
     setVideoOk(true);
+    setFailed(false);
   }, [step]);
 
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
   if (n === 0) return null;
-  const index = ((step % n) + n) % n;
   const current = list[index];
   const angle = 360 / n;
-  // far enough out that neighbouring cards don't touch
-  const radius = n < 3 ? cardW * 0.7 : Math.round(cardW / 2 / Math.tan(Math.PI / n) + cardW * 0.35);
+  // wide: at least most of the way across the page, and far enough out that
+  // neighbouring cards don't touch
+  const fit = n < 3 ? cardW * 0.7 : cardW / 2 / Math.tan(Math.PI / n) + cardW * 0.2;
+  const radius = Math.round(Math.max(fit, stageW * (stageW > 700 ? 0.46 : 0.6)));
   const go = (d: number) => setStep((s) => s + d);
   const pick = (i: number) => {
     let d = (((i - index) % n) + n) % n;
@@ -925,29 +1004,38 @@ export const OrbitHero: React.FC<{ scenes: SiteScene[]; parts: IHeroParts }> = (
               const rel = ((((i - step) * angle) % 360) + 540) % 360 - 180;
               const front = i === index;
               const depth = (Math.cos((rel * Math.PI) / 180) + 1) / 2; // 1 front, 0 back
+              const behind = Math.abs(rel) > 90;
               return (
                 <button
                   type="button"
                   key={s.id}
-                  className={`site-orbit-card ${front ? "front" : ""}`}
+                  className={`site-orbit-card ${front ? "front" : ""} ${behind ? "behind" : ""}`}
                   style={{
-                    // out to the ring, then turned back to face the viewer
-                    transform: `rotateY(${i * angle}deg) translateZ(${radius}px) rotateY(${(step - i) * angle}deg) scale(${front ? 1.12 : 1})`,
-                    filter: front ? undefined : `brightness(${(0.3 + depth * 0.45).toFixed(2)}) saturate(${(0.6 + depth * 0.3).toFixed(2)})`,
+                    // fixed on the ring, facing outwards: the ones at the back
+                    // are seen from behind
+                    transform: `rotateY(${i * angle}deg) translateZ(${radius}px) scale(${front ? 1.1 : 1})`,
+                    filter: front ? undefined : `brightness(${(0.32 + depth * 0.43).toFixed(2)}) saturate(${(0.6 + depth * 0.3).toFixed(2)})`,
                   }}
                   aria-label={sceneTitle(s)}
                   onClick={() => (front ? history.push(`/site/scene/${s.id}`) : pick(i))}
                 >
                   {s.paths.screenshot && <img src={s.paths.screenshot} alt="" draggable={false} />}
                   {front && s.paths.preview && videoOk && (
-                    <video
+                    <FeaturedVideo
                       key={s.id}
                       src={s.paths.preview}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      onError={() => setVideoOk(false)}
+                      onEnded={(e) => {
+                        if (pausedRef.current || n < 2) {
+                          e.currentTarget.currentTime = 0;
+                          e.currentTarget.play().catch(() => {});
+                        } else {
+                          setStep((x) => x + 1);
+                        }
+                      }}
+                      onFailed={() => {
+                        setVideoOk(false);
+                        setFailed(true);
+                      }}
                     />
                   )}
                   {front && <span className="site-orbit-play" aria-hidden="true">▶</span>}

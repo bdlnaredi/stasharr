@@ -130,6 +130,26 @@ export const SitePanel: React.FC = () => {
           </Form.Control>
         </SettingRow>
 
+        <SettingRow
+          heading="Featured scenes"
+          sub="How many scenes the banner goes through. Each one stays until its whole preview has played, then the next comes on."
+        >
+          <Form.Control
+            type="number"
+            className="input-control"
+            style={{ maxWidth: 110 }}
+            min={1}
+            max={30}
+            disabled={saving}
+            defaultValue={cfg.featured_count}
+            key={cfg.featured_count}
+            onBlur={(e) => {
+              const n = Math.round(Number(e.currentTarget.value));
+              if (n >= 1 && n <= 30 && n !== cfg.featured_count) save({ featured_count: n });
+            }}
+          />
+        </SettingRow>
+
         {cfg.featured === "tag" && (
           <SettingRow
             heading="Featured tag"

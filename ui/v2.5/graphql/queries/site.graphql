@@ -55,6 +55,7 @@ fragment SiteConfigData on SiteConfig {
     id
     name
   }
+  featured_count
   models_gender
   applies_to_me
   home_rows {
