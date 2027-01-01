@@ -18,6 +18,7 @@ const defaultConfig: GQL.SiteConfigDataFragment = {
   tagline: "",
   featured: "top_rated",
   featured_tag: null,
+  featured_count: 10,
   models_gender: "FEMALE",
   applies_to_me: false,
   home_rows: [],

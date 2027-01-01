@@ -2299,20 +2299,22 @@ func (i *Config) SetLastRun(key string, t time.Time) {
 // Stasharr: site front end
 
 const (
-	SiteEnabled      = "stasharr.site.enabled"
-	SiteAudience     = "stasharr.site.audience"
-	SiteStyle        = "stasharr.site.style"
-	SiteLayout       = "stasharr.site.layout"
-	SiteName         = "stasharr.site.name"
-	SiteTagline      = "stasharr.site.tagline"
-	SiteFeatured     = "stasharr.site.featured"
-	SiteFeaturedTag  = "stasharr.site.featured_tag"
-	SiteModelsGender = "stasharr.site.models_gender"
-	SiteHomeRows     = "stasharr.site.home_rows"
-	SitePromo        = "stasharr.site.promo"
-	SiteAgeGate      = "stasharr.site.age_gate"
-	SiteAccent       = "stasharr.site.accent"
-	SiteAppLook      = "stasharr.site.app_look"
+	SiteEnabled     = "stasharr.site.enabled"
+	SiteAudience    = "stasharr.site.audience"
+	SiteStyle       = "stasharr.site.style"
+	SiteLayout      = "stasharr.site.layout"
+	SiteName        = "stasharr.site.name"
+	SiteTagline     = "stasharr.site.tagline"
+	SiteFeatured    = "stasharr.site.featured"
+	SiteFeaturedTag = "stasharr.site.featured_tag"
+	// how many scenes the featured banner goes through
+	SiteFeaturedCount = "stasharr.site.featured_count"
+	SiteModelsGender  = "stasharr.site.models_gender"
+	SiteHomeRows      = "stasharr.site.home_rows"
+	SitePromo         = "stasharr.site.promo"
+	SiteAgeGate       = "stasharr.site.age_gate"
+	SiteAccent        = "stasharr.site.accent"
+	SiteAppLook       = "stasharr.site.app_look"
 )
 
 func (i *Config) GetSiteHomeRowsJSON() string { return i.getString(SiteHomeRows) }
@@ -2384,6 +2386,21 @@ func (i *Config) GetSiteFeatured() string {
 }
 
 func (i *Config) GetSiteFeaturedTag() int { return i.getInt(SiteFeaturedTag) }
+
+// Featured banner sizes: the default, and the most it can be.
+const (
+	DefaultSiteFeaturedCount = 10
+	MaxSiteFeaturedCount     = 30
+)
+
+// GetSiteFeaturedCount is how many scenes the featured banner goes through.
+func (i *Config) GetSiteFeaturedCount() int {
+	n := i.getInt(SiteFeaturedCount)
+	if n <= 0 {
+		return DefaultSiteFeaturedCount
+	}
+	return min(n, MaxSiteFeaturedCount)
+}
 
 func (i *Config) GetSiteModelsGender() string {
 	if i.getString(SiteModelsGender) == "ALL" {

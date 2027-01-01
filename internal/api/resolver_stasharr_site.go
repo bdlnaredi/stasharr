@@ -49,6 +49,7 @@ func (r *Resolver) siteConfig(ctx context.Context) (*SiteConfig, error) {
 		Name:          cfg.GetSiteName(),
 		Tagline:       cfg.GetSiteTagline(),
 		Featured:      cfg.GetSiteFeatured(),
+		FeaturedCount: cfg.GetSiteFeaturedCount(),
 		ModelsGender:  cfg.GetSiteModelsGender(),
 		AppliesToMe:   siteAppliesTo(ctx, cfg),
 		AgeGate:       cfg.GetSiteAgeGate(),
@@ -135,6 +136,13 @@ func (r *mutationResolver) ConfigureSite(ctx context.Context, input SiteConfigIn
 			return nil, errors.New("unknown featured setting")
 		}
 		cfg.SetString(config.SiteFeatured, *input.Featured)
+	}
+	if input.FeaturedCount != nil {
+		n := *input.FeaturedCount
+		if n < 1 || n > config.MaxSiteFeaturedCount {
+			return nil, fmt.Errorf("the featured banner shows 1 to %d scenes", config.MaxSiteFeaturedCount)
+		}
+		cfg.SetInt(config.SiteFeaturedCount, n)
 	}
 	if input.FeaturedTagID != nil {
 		id := 0
