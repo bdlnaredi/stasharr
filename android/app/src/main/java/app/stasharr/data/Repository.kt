@@ -600,6 +600,15 @@ class Repository(private val api: Api) {
         return data["tvGuide"].decode(emptyList())
     }
 
+    /** A performer's best moments from all their scenes, as long as asked. */
+    suspend fun performerSupercut(id: String, minutes: Int): List<TvProgramme> {
+        val data = api.gql(
+            """query(${'$'}id: ID!, ${'$'}minutes: Int) { performerSupercut(id: ${'$'}id, minutes: ${'$'}minutes) { $tvProgramme } }""",
+            vars { put("id", id); put("minutes", minutes) }
+        )
+        return data["performerSupercut"].decode(emptyList())
+    }
+
     /** What a channel shows now, and the next few programmes; null when it has nothing. */
     suspend fun tvNow(id: String, next: Int = 3): TvNow? {
         val data = api.gql(

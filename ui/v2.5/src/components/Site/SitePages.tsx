@@ -1,4 +1,5 @@
 import { SceneBadgePills } from "src/components/Shared/SceneRibbon";
+import { SupercutButton } from "src/components/Stasharr/Supercut";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useHistory, useLocation, useParams } from "react-router-dom";
 import * as GQL from "src/core/generated-graphql";
@@ -765,6 +766,14 @@ export const ModelPage: React.FC = () => {
               <strong>{count(m.scene_count, "scene")}</strong>
             </div>
             <FollowButton performerID={m.id} following={!!m.site_favorite} />
+            {m.scene_count > 0 && (
+              <SupercutButton
+                performerId={m.id}
+                name={m.name}
+                label={t("Best of")}
+                sceneLink={(id, at) => `/site/scene/${id}?t=${at}`}
+              />
+            )}
             <dl className="site-facts">
               {facts
                 .filter(([, v]) => !!v)

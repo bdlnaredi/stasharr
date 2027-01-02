@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/stashapp/stash/pkg/models"
@@ -142,4 +143,33 @@ func resolveReels(rows []reelRow) []*models.Reel {
 func (s *ReelStore) Destroy(ctx context.Context, id int) error {
 	_, err := dbWrapper.Exec(ctx, "DELETE FROM reels WHERE id = ?", id)
 	return err
+}
+
+// ReelSegmentsForScenes gives, for each scene that has reels, the parts of
+// it its reels were made from (Stasharr: the performer supercut uses them
+// for scenes without markers).
+func ReelSegmentsForScenes(ctx context.Context, sceneIDs []int) (map[int][]models.ReelSegment, error) {
+	ret := map[int][]models.ReelSegment{}
+	for i := 0; i < len(sceneIDs); i += 500 {
+		batch := sceneIDs[i:min(i+500, len(sceneIDs))]
+		q := "SELECT scene_id, segments FROM reels WHERE scene_id IN (?" + strings.Repeat(", ?", len(batch)-1) + ") ORDER BY id"
+		args := make([]interface{}, len(batch))
+		for k, id := range batch {
+			args[k] = id
+		}
+		var rows []struct {
+			SceneID  int    `db:"scene_id"`
+			Segments string `db:"segments"`
+		}
+		if err := dbWrapper.Select(ctx, &rows, q, args...); err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			var segs []models.ReelSegment
+			if json.Unmarshal([]byte(r.Segments), &segs) == nil {
+				ret[r.SceneID] = append(ret[r.SceneID], segs...)
+			}
+		}
+	}
+	return ret, nil
 }

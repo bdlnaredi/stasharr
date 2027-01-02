@@ -43,6 +43,7 @@ import {
 import { DetailTitle } from "src/components/Shared/DetailsPage/DetailTitle";
 import { ExpandCollapseButton } from "src/components/Shared/CollapseButton";
 import { FavoriteIcon } from "src/components/Shared/FavoriteIcon";
+import { SupercutButton } from "src/components/Stasharr/Supercut";
 import { AliasList } from "src/components/Shared/DetailsPage/AliasList";
 import { HeaderImage } from "src/components/Shared/DetailsPage/HeaderImage";
 import { LightboxLink } from "src/hooks/Lightbox/LightboxLink";
@@ -450,6 +451,13 @@ const PerformerPage: React.FC<IProps> = PatchComponent(
                       onToggleFavorite={(v) => setFavorite(v)}
                     />
                     <ExternalLinkButtons urls={performer.urls ?? undefined} />
+                    {(performer.scene_count ?? 0) > 0 && (
+                      <SupercutButton
+                        performerId={performer.id}
+                        name={performer.name}
+                        sceneLink={(id, at) => `/scenes/${id}?t=${at}`}
+                      />
+                    )}
                   </span>
                 </DetailTitle>
                 <AliasList aliases={performer.alias_list} />
