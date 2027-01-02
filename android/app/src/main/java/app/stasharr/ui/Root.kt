@@ -55,6 +55,7 @@ import app.stasharr.ui.screens.BrowseScreen
 import app.stasharr.ui.screens.DownloadsScreen
 import app.stasharr.ui.screens.HomeScreen
 import app.stasharr.ui.screens.TvScreen
+import app.stasharr.ui.screens.SupercutScreen
 import app.stasharr.ui.screens.LoginScreen
 import app.stasharr.ui.screens.PerformerScreen
 import app.stasharr.ui.screens.PlaylistScreen
@@ -99,6 +100,7 @@ class Navigator(private val nav: NavHostController, private val context: Context
     fun movie(id: String) = nav.navigate("movie/$id")
     fun movies() = nav.navigate("movies")
     fun tv() = nav.navigate("tv")
+    fun supercut(id: String, name: String) = nav.navigate("supercut/$id?name=${android.net.Uri.encode(name)}")
     fun gallery(id: String) = nav.navigate("gallery/$id")
     fun photos() = nav.navigate("photos")
     fun admin() = nav.navigate("admin")
@@ -333,6 +335,9 @@ private fun MainScaffold() {
                     composable("channels") { StoreChannels() }
                     composable("movies") { MoviesScreen() }
                     composable("tv") { TvScreen() }
+                    composable("supercut/{id}?name={name}") {
+                        SupercutScreen(it.arguments?.getString("id").orEmpty(), it.arguments?.getString("name").orEmpty())
+                    }
                     composable("photos") { PhotosScreen() }
                     composable("movie/{id}") { MovieScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("gallery/{id}") { GalleryScreen(it.arguments?.getString("id").orEmpty()) }

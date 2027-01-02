@@ -1,0 +1,17 @@
+# Stasharr: performer supercuts
+query PerformerSupercut($id: ID!, $minutes: Int) {
+  performerSupercut(id: $id, minutes: $minutes) {
+    ...TVProgrammeData
+  }
+}
+
+query PerformerSupercutVideo($id: ID!) {
+  performerSupercutVideo(id: $id) {
+    status
+    done
+    total
+    size
+    error
+    url
+  }
+}

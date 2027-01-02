@@ -276,6 +276,16 @@ fun PerformerScreen(id: String) {
                 round = true,
                 details = p?.details,
             )
+            // the best moments of all their scenes, back to back
+            if ((p?.sceneCount ?: 0) > 0) {
+                val nav = LocalNav.current
+                GlassButton(
+                    "Best of",
+                    onClick = { nav.supercut(id, p?.name.orEmpty()) },
+                    icon = Icons.Rounded.PlayArrow,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
             GalleriesRow(
                 "Photos",
                 kotlinx.serialization.json.buildJsonObject {

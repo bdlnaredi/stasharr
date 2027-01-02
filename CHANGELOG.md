@@ -7,6 +7,23 @@ of the Docker image `ghcr.io/bdlnaredi/stasharr`; Android versions are the
 
 ## Next release (not tagged yet)
 
+### Best of: performer supercuts
+- Every performer page (on the website, in the admin pages and in the
+  Android app) has a **Best of** button: the best moments of all their
+  scenes, played one after another, straight away. Nothing is copied or
+  converted to play it.
+- Moments come from the scenes' markers; a scene without markers gives the
+  part its reels were made from. Better scenes (rating, O count, plays)
+  come first, and the scenes take turns, at most three moments each.
+  Choose 5, 10, 20 or 30 minutes.
+- Skip between moments, see which scene each one is from, and open the
+  scene right at that moment.
+- **Make a video** turns the best of into one MP4 to download (720p, with
+  short sound fades at the joins), made in the background and kept for a
+  day; it needs downloads allowed for the account. Admins can also add it
+  as a TV channel with one click.
+- Everyone gets only the scenes their tier allows.
+
 ### Featured banner
 - Site settings has a new **Featured scenes** setting: how many scenes the
   featured banner goes through (1 to 30, 10 by default; it was 6).

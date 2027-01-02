@@ -1,0 +1,24 @@
+"Stasharr: how making a supercut video is going"
+type SupercutVideoState {
+  "running, done or failed"
+  status: String!
+  done: Int!
+  total: Int!
+  "Size in bytes"
+  size: Float!
+  error: String
+  "Where to download it, when done"
+  url: String
+}
+
+extend type Query {
+  "A performer's best moments, from all their scenes, as long as asked (minutes, default 10, at most 60)"
+  performerSupercut(id: ID!, minutes: Int): [TVProgramme!]!
+  "The latest supercut video of a performer for this account, if any"
+  performerSupercutVideo(id: ID!): SupercutVideoState
+}
+
+extend type Mutation {
+  "Makes a performer's supercut into one video to download, in the background. Needs downloads allowed for the account."
+  performerSupercutVideoStart(id: ID!, minutes: Int): ID!
+}

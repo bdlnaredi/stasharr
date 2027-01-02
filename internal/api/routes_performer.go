@@ -34,6 +34,9 @@ func (rs performerRoutes) Routes() chi.Router {
 	r.Route("/{performerId}", func(r chi.Router) {
 		r.Use(rs.PerformerCtx)
 		r.Get("/image", rs.Image)
+		// Stasharr: the supercut video
+		r.Get("/supercut.mp4", rs.Supercut)
+		r.Head("/supercut.mp4", rs.Supercut)
 	})
 
 	return r

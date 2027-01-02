@@ -1,0 +1,4 @@
+# Stasharr: performer supercuts
+mutation PerformerSupercutVideoStart($id: ID!, $minutes: Int) {
+  performerSupercutVideoStart(id: $id, minutes: $minutes)
+}

@@ -1,0 +1,207 @@
+/* Stasharr: performer supercut player */
+.supercut {
+  background: #07070b;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+  inset: 0;
+  position: fixed;
+  z-index: 2000;
+
+  button {
+    background: rgba(255, 255, 255, 0.12);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 0.9rem;
+    padding: 0.4rem 0.8rem;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+
+.supercut-head {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.supercut-kicker {
+  color: #f43f5e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.supercut-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.supercut-lengths {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+
+  button.on {
+    background: #e11d48;
+  }
+}
+
+.supercut .supercut-close {
+  font-size: 1.1rem;
+  height: 40px;
+  padding: 0;
+  width: 40px;
+}
+
+.supercut-screen {
+  background: #000;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+
+  video {
+    height: 100%;
+    object-fit: contain;
+    width: 100%;
+  }
+}
+
+.supercut-empty,
+.supercut-paused {
+  color: rgba(255, 255, 255, 0.75);
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.supercut-paused {
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
+  font-size: 2rem;
+  height: 80px;
+  line-height: 80px;
+  padding-left: 6px;
+  text-align: center;
+  width: 80px;
+}
+
+.supercut-bar {
+  padding: 0.6rem 1rem 0.9rem;
+}
+
+.supercut-progress {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin-bottom: 0.7rem;
+
+  button {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 3px;
+    min-width: 4px;
+    overflow: hidden;
+    padding: 0;
+    position: relative;
+
+    &.done {
+      background: rgba(225, 29, 72, 0.7);
+    }
+
+    span {
+      background: #e11d48;
+      inset: 0 auto 0 0;
+      position: absolute;
+    }
+  }
+}
+
+.supercut-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.supercut-extra {
+  margin-top: 0.5rem;
+  opacity: 0.9;
+}
+
+.supercut-now {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  span {
+    opacity: 0.7;
+  }
+}
+
+.supercut-open {
+  background: #e11d48;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.9rem;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+    filter: brightness(1.1);
+    text-decoration: none;
+  }
+}
+
+.supercut-error {
+  color: #fda4af;
+}
+
+.supercut-note {
+  opacity: 0.75;
+}
+
+.supercut-button {
+  background: #e11d48;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 600;
+  margin: 0.5rem 0.5rem 0 0;
+  padding: 0.5rem 1.1rem;
+
+  &:hover {
+    filter: brightness(1.1);
+  }
+}
+
+@media (max-width: 640px) {
+  .supercut-head {
+    flex-wrap: wrap;
+  }
+
+  .supercut-lengths {
+    margin-left: 0;
+    order: 3;
+    width: 100%;
+  }
+
+  .supercut-now {
+    flex-basis: 100%;
+    order: 5;
+  }
+}
